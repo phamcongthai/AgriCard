@@ -21,6 +21,8 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
     private lateinit var ui: NativeUi
     private lateinit var api: ApiClient
+    private lateinit var settings: SecureSettings
+    private var userId = 0L
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
@@ -48,10 +50,16 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         ui = NativeUi(this)
-        api = ApiClient(getPreferences(0).getString("server", "http://10.0.2.2:8180")!!)
+        settings = SecureSettings(this)
+        var damagedSettings=false
+        val savedServer=try { settings.server() } catch (_: Exception) { damagedSettings=true;null }
+        api = ApiClient(if(damagedSettings) "" else savedServer ?: if (BuildConfig.DEBUG) "http://10.0.2.2:8180" else "https://localhost:8443")
+        getPreferences(0).edit().remove("server").apply()
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         window.statusBarColor = ui.dark; window.navigationBarColor = Color.WHITE
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         renderLogin()
+        if(damagedSettings) message("Cấu hình lưu trữ bị lỗi hoặc bị sửa. Hãy đặt lại Máy chủ trước khi đăng nhập.",true)
         localPermission()
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { navigateBack() }
@@ -70,6 +78,9 @@ class MainActivity : Activity() {
         if (requestCode == 72 && results.firstOrNull() != PackageManager.PERMISSION_GRANTED) message("Cần cho phép mạng nội bộ để kết nối máy chủ. Bấm Máy chủ để thử lại.", true)
     }
     private fun frame(title: String, subtitle: String, navigation: Boolean = true) {
+        // Permit screenshots of public sensor/control views for the report, protect identity/credentials.
+        if(page=="area") window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         root = ui.column().apply { setBackgroundColor(ui.background); fitsSystemWindows = true }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12)); setBackgroundColor(Color.WHITE) }
         header.addView(ui.text("❧  AgriCard", 23f, ui.dark, true), LinearLayout.LayoutParams(0, -2, 1f))
@@ -133,7 +144,10 @@ class MainActivity : Activity() {
         })
         ui.add(content, ui.text("Mật khẩu dùng cho app. PIN dùng xác thực thẻ tại kiosk.", 13f, ui.muted))
     }
-    private fun refresh() { task({ api.call("/employee/overview") }) { overview = it; renderPage() } }
+    private fun refresh() { task({
+        userId = api.call("/me").getLong("id")
+        api.call("/employee/overview")
+    }) { overview = it; renderPage() } }
     private fun latest() = overview?.optJSONArray("requests")?.optJSONObject(0)
     private fun liveCard(): JSONObject? {
         val cards = overview?.optJSONArray("cards") ?: return null
@@ -166,6 +180,7 @@ class MainActivity : Activity() {
             ui.add(panel, ui.text(area.getString("name"), 18f, ui.dark, true))
             val permissions = area.optJSONArray("permissions") ?: JSONArray()
             ui.add(panel, ui.text((0 until permissions.length()).joinToString(" · ") { actions[permissions.getJSONObject(it).optString("action")] ?: "Xem khu vực" }, 13f, ui.muted))
+            ui.add(panel, ui.button("Thông số và điều khiển", true) { showArea(area) })
         }
         ui.add(content, ui.button("Làm mới", true) { refresh() })
     }
@@ -238,6 +253,9 @@ class MainActivity : Activity() {
     private fun renderAccount() {
         frame("Tài khoản của tôi", "Quản lý đăng nhập ứng dụng.")
         val panel = ui.panel(content)
+        ui.add(panel,ui.text("Bảo mật thao tác",20f,ui.dark,true))
+        ui.add(panel,ui.text("Đăng ký khóa sinh trắc học cho tài khoản và máy chủ này. Đổi vân tay cần đăng ký lại.",13f,ui.muted))
+        ui.add(panel,ui.button("Đăng ký sinh trắc học",true) { enrollBiometric() })
         ui.add(panel, ui.text(name,22f,ui.dark,true)); ui.add(panel,ui.text("@$username · Nhân viên",14f,ui.muted))
         val old = ui.field(panel,"Mật khẩu hiện tại",password=true)
         val fresh = ui.field(panel,"Mật khẩu mới",password=true)
@@ -251,6 +269,98 @@ class MainActivity : Activity() {
             if (!busy) task({ api.call("/auth/logout",JSONObject()) }) { api.token="";overview=null;portrait="";page="home";renderLogin() }
         })
     }
+    private fun biometricSigner(): BiometricSigner {
+        val scope = java.security.MessageDigest.getInstance("SHA-256")
+            .digest((api.server + "|" + userId).toByteArray()).joinToString("") { "%02x".format(it) }
+        return BiometricSigner(this,"agricard-biometric-$scope")
+    }
+    private fun enrollBiometric() {
+        val password=EditText(this).apply { inputType=129; hint="Mật khẩu tài khoản"; contentDescription="Mật khẩu xác nhận sinh trắc học" }
+        AlertDialog.Builder(this).setTitle("Đăng ký / thay khóa sinh trắc học")
+            .setMessage("Xác nhận mật khẩu và sinh trắc học. Khóa cũ trên máy chủ sẽ được thay thế.")
+            .setView(password).setNegativeButton("Hủy",null).setPositiveButton("Xác nhận") { _,_ ->
+                val secret=password.text.toString(); password.text.clear()
+                try {
+                    val signer=biometricSigner(); signer.reset()
+                    val publicKey=signer.publicKey()
+                    signer.sign("AGRICARD-ENROLL-1|$userId") { signature,error ->
+                        if(signature==null) message(error.orEmpty(),true)
+                        else task({ api.call("/security/enroll",JSONObject().put("password",secret)
+                            .put("publicKey",publicKey).put("signature",signature)) }) { message("Đã đăng ký khóa sinh trắc học.") }
+                    }
+                } catch (_: Exception) { message("Cần thiết lập vân tay/sinh trắc học mạnh và khóa màn hình trước.",true) }
+            }.show()
+    }
+    private fun showArea(area: JSONObject) {
+        page="area"
+        frame(area.getString("name"),"Thông số, thiết bị và lịch sử trong khu vực được cấp.")
+        val readings=area.optJSONArray("readings") ?: JSONArray()
+        for(i in 0 until readings.length()) {
+            val r=readings.getJSONObject(i)
+            ui.add(content,ui.text("${r.optString("type")}: ${r.opt("value")} ${r.optString("unit")}",16f))
+        }
+        val permissions=area.optJSONArray("permissions") ?: JSONArray()
+        val allowed=(0 until permissions.length()).map { permissions.getJSONObject(it).getString("action") }
+        val devices=area.optJSONArray("devices") ?: JSONArray()
+        for(i in 0 until devices.length()) {
+            val d=devices.getJSONObject(i); val panel=ui.panel(content)
+            ui.add(panel,ui.text("${d.getString("name")} · ${if(d.optBoolean("state")) "Đang bật" else "Đang tắt"}",18f,ui.dark,true))
+            ui.add(panel,ui.text(if(d.optBoolean("online")) "Trực tuyến" else "Mất kết nối",13f,ui.muted))
+            if(d.getString("type") in allowed) {
+                for(action in listOf("ON","OFF")) ui.add(panel,ui.button(if(action=="ON") "Bật thiết bị" else "Tắt thiết bị",true) {
+                    secureCommand(d.getLong("id"),JSONObject().put("action",action))
+                })
+                if(d.getString("type")=="PUMP") {
+                    val seconds=ui.field(panel,"Tưới hẹn giờ (giây)","10",numeric=true)
+                    ui.add(panel,ui.button("Tưới hẹn giờ",true) {
+                        val duration=seconds.text.toString().toIntOrNull()
+                        if(duration==null || duration !in 1..300) message("Thời gian tưới cần 1–300 giây.",true)
+                        else secureCommand(d.getLong("id"),JSONObject().put("action","IRRIGATE").put("duration",duration))
+                    })
+                }
+            }
+            if(d.getString("type")=="PUMP" && "AUTO" in allowed) {
+                val threshold=ui.field(panel,"Ngưỡng độ ẩm (%)",d.optString("threshold","30"))
+                val duration=ui.field(panel,"Thời gian tưới (giây)",d.optString("duration","10"),numeric=true)
+                ui.add(panel,ui.button("Bật / lưu tự động",true) {
+                    val t=threshold.text.toString().toDoubleOrNull();val seconds=duration.text.toString().toIntOrNull()
+                    if(t==null || !t.isFinite() || t !in 0.0..100.0 || seconds==null || seconds !in 1..300) message("Ngưỡng 0–100, thời gian 1–300 giây.",true)
+                    else secureCommand(d.getLong("id"),JSONObject().put("action","AUTO").put("threshold",t).put("duration",seconds).put("enabled",true))
+                })
+                ui.add(panel,ui.button("Tắt tự động",true) { secureCommand(d.getLong("id"),JSONObject().put("action","AUTO").put("enabled",false)) })
+            }
+        }
+        ui.add(content,ui.button("Làm mới trạng thái",true) {
+            task({ api.call("/employee/overview") }) { data ->
+                overview=data
+                val list=data.getJSONArray("areas")
+                (0 until list.length()).map { list.getJSONObject(it) }.firstOrNull { it.getLong("id")==area.getLong("id") }?.let { showArea(it) }
+            }
+        })
+        ui.add(content,ui.button("Xem lịch sử",true) {
+            task({ api.callArray("/employee/logs/${area.getLong("id")}") }) { logs ->
+                AlertDialog.Builder(this).setTitle("Lịch sử khu vực").setMessage((0 until minOf(20,logs.length())).joinToString("\n") {
+                    val l=logs.getJSONObject(it);"${l.optString("action")} · ${l.optString("status")} · ${l.optString("created_at")}" }.ifBlank { "Chưa có thao tác" }).setPositiveButton("Đóng",null).show()
+            }
+        })
+    }
+    private fun secureCommand(device: Long, command: JSONObject) {
+        if(!BuildConfig.DEBUG && (android.os.Debug.isDebuggerConnected() || listOf("/system/xbin/su","/system/bin/su","/sbin/su").any { java.io.File(it).exists() })) {
+            message("Môi trường có dấu hiệu root/debug. Điều khiển bị chặn trong bản release.",true);return
+        }
+        command.put("deviceId",device).put("requestId",java.util.UUID.randomUUID().toString())
+        task({ api.call("/security/challenge",command) }) { challenge ->
+            biometricSigner().sign(challenge.getString("payload")) { signature,error ->
+                if(signature==null) message(error.orEmpty(),true)
+                else {
+                    command.put("challengeId",challenge.getString("challengeId")).put("signature",signature)
+                    task({ api.call("/employee/devices/$device/command",command) }) {
+                        message("Đã gửi lệnh #${it.getLong("id")}. Làm mới để xem phản hồi thiết bị.")
+                    }
+                }
+            }
+        }
+    }
     private fun configure() {
         if (busy) return
         val input = EditText(this).apply { setText(api.server); setSingleLine(true); contentDescription="Địa chỉ máy chủ" }
@@ -258,7 +368,9 @@ class MainActivity : Activity() {
         dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val server=input.text.toString().trim().trimEnd('/');val uri=Uri.parse(server)
             if (uri.scheme !in listOf("http","https") || uri.host.isNullOrEmpty() || uri.userInfo!=null || (!uri.path.isNullOrEmpty() && uri.path!="/")) { input.error="Địa chỉ phải là http(s)://máy-chủ:cổng";return@setOnClickListener }
-            api.server=server;api.token="";overview=null;portrait="";page="home";getPreferences(0).edit().putString("server",server).apply();dialog.dismiss();renderLogin();localPermission();message("Đã lưu máy chủ. Vui lòng đăng nhập lại.")
+            if (!BuildConfig.DEBUG && uri.scheme != "https") { input.error="Bản release bắt buộc HTTPS";return@setOnClickListener }
+            settings.saveServer(server)
+            api.server=server;api.token="";overview=null;portrait="";page="home";dialog.dismiss();renderLogin();localPermission();message("Đã lưu máy chủ. Vui lòng đăng nhập lại.")
         } };dialog.show()
     }
     @Deprecated("Native back navigation")

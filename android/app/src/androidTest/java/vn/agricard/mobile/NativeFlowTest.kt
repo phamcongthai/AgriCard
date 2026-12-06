@@ -23,7 +23,7 @@ class NativeFlowTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val context = inst.targetContext
     private val device = UiDevice.getInstance(inst)
-    private val api = ApiClient("http://127.0.0.1:8181")
+    private val api = ApiClient(InstrumentationRegistry.getArguments().getString("baseUrl") ?: "http://127.0.0.1:8181")
     private val timeout = 15000L
     @get:Rule val captureFailure = object : TestWatcher() {
         override fun failed(error: Throwable, description: Description) { screenshot("native-failed") }

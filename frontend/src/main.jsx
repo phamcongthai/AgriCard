@@ -72,8 +72,7 @@ function App() {
   }, []);
   function signed(data) {
     setAuthToken(data.token);
-    if (routes === "kiosk") sessionStorage.setItem("agri-kiosk", authToken);
-    else localStorage.setItem("agri-" + routes, authToken);
+    // Security branch: bearer token is held in memory only.
     setUser(data);
   }
   const run = async (fn) => {

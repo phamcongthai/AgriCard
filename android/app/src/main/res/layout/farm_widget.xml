@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp" android:background="#E6F3E9">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="AgriCard · An Nhiên" android:textColor="#164B35" android:textSize="20sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Mở app, đăng nhập và xác thực trước khi điều khiển." android:textColor="#164B35" />
+    <Button android:id="@+id/open_farm" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Mở nông trại" />
+</LinearLayout>

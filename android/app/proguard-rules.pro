@@ -1,0 +1,6 @@
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

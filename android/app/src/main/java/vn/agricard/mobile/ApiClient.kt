@@ -14,6 +14,7 @@ class ApiClient(var server: String) {
     fun callArray(path: String): JSONArray = JSONArray(exchange(path, null))
     private fun exchange(path: String, body: JSONObject?): String {
         val connection = URL(server.trimEnd('/') + "/api" + path).openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = false
         try {
             connection.connectTimeout = 10_000
             connection.readTimeout = 60_000

@@ -57,11 +57,14 @@ export const routes = location.pathname.startsWith("/admin")
     : location.pathname.startsWith("/kiosk")
       ? "kiosk"
       : "landing";
-export let authToken =
-  routes === "kiosk"
-    ? sessionStorage.getItem("agri-kiosk")
-    : localStorage.getItem("agri-" + routes);
+// Tokens stay in memory. Reloading/closing a tab requires a new login.
+localStorage.removeItem("agri-" + routes);
+sessionStorage.removeItem("agri-" + routes);
+export let authToken = null;
 export async function api(path, method = "GET", body) {
+  if (method === "POST" && path.endsWith("/command") && body) {
+    body = { ...body, requestId: crypto.randomUUID() };
+  }
   const res = await fetch("/api" + path, {
     method,
     headers: {
