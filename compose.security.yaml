@@ -1,0 +1,102 @@
+name: agricard-security
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: agricard
+      POSTGRES_USER: agricard
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run Security-Setup.ps1}
+    volumes:
+      - security-pg:/var/lib/postgresql/data
+      - ./database/001-schema.sql:/docker-entrypoint-initdb.d/001.sql:ro
+      - ./database/002-demo.sql:/docker-entrypoint-initdb.d/002.sql:ro
+      - ./database/003-security.sql:/docker-entrypoint-initdb.d/003.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U agricard -d agricard"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+  broker:
+    image: eclipse-mosquitto:2
+    ports: ["127.0.0.1:8883:8883"]
+    volumes:
+      - ./security/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./security/mqtt-acl:/mosquitto/config/acl:ro
+      - ./data/security/broker:/mosquitto/config/secrets:ro
+    restart: unless-stopped
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    environment:
+      AGRI_DB_URL: jdbc:postgresql://db:5432/agricard
+      AGRI_DB_PASSWORD: ${DB_PASSWORD:?Run Security-Setup.ps1}
+      AGRI_MASTER_KEY: ${AGRI_MASTER_KEY:?Run Security-Setup.ps1}
+      AGRI_TLS_PASSWORD: ${AGRI_TLS_PASSWORD:?Run Security-Setup.ps1}
+      AGRI_MQTT_URI: ssl://broker:8883
+      AGRI_MQTT_P12: /secrets/client.p12
+      AGRI_MQTT_CA: /secrets/ca.crt
+      AGRI_DEVICE_CONFIG: /secrets/devices.json
+      AGRI_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-AgriAdmin@2026}
+      AGRI_HOME: /app
+      SMARTCARD_HOME: /opt/smartcard
+      AGRI_SIMULATOR_HOST: host.docker.internal
+      AGRI_SIMULATOR_PORT: "19095"
+    volumes: ["./data/security/backend:/secrets:ro"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      db: {condition: service_healthy}
+      broker: {condition: service_started}
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS http://localhost:8180/api/health >/dev/null"]
+      interval: 5s
+      start_period: 30s
+      retries: 30
+    restart: unless-stopped
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    ports: ["8443:443", "127.0.0.1:8080:80"]
+    volumes:
+      - ./security/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./data/security/web:/etc/agricard-tls:ro
+    depends_on:
+      backend: {condition: service_healthy}
+    restart: unless-stopped
+  device1: &device
+    build:
+      context: .
+      dockerfile: security/device-simulator/Dockerfile
+    environment: {DEVICE_ID: "1"}
+    volumes: ["./data/security/devices/1:/secrets:ro", "security-device1:/state"]
+    depends_on: [broker]
+    restart: unless-stopped
+  device2:
+    <<: *device
+    environment: {DEVICE_ID: "2"}
+    volumes: ["./data/security/devices/2:/secrets:ro", "security-device2:/state"]
+  device3:
+    <<: *device
+    environment: {DEVICE_ID: "3"}
+    volumes: ["./data/security/devices/3:/secrets:ro", "security-device3:/state"]
+  device4:
+    <<: *device
+    environment: {DEVICE_ID: "4"}
+    volumes: ["./data/security/devices/4:/secrets:ro", "security-device4:/state"]
+  device5:
+    <<: *device
+    environment: {DEVICE_ID: "5"}
+    volumes: ["./data/security/devices/5:/secrets:ro", "security-device5:/state"]
+  device6:
+    <<: *device
+    environment: {DEVICE_ID: "6"}
+    volumes: ["./data/security/devices/6:/secrets:ro", "security-device6:/state"]
+volumes:
+  security-pg:
+  security-device1:
+  security-device2:
+  security-device3:
+  security-device4:
+  security-device5:
+  security-device6:

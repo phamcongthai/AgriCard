@@ -1,0 +1,5 @@
+services:
+  backend:
+    volumes:
+      - ${ORACLE_SIMULATOR_HOME:?Set ORACLE_SIMULATOR_HOME to the Oracle simulator directory}/client:/opt/smartcard/tools/oracle-javacard-26.0/client:ro
+      - ./card/build:/app/card/build:ro

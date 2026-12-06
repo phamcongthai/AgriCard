@@ -15,3 +15,6 @@ dist/
 /test-results/native-progress.png
 /test-results/native-ui.xml
 /test-results/failure.png
+__pycache__/
+*.pyc
+/test-results/security-settings.xml

@@ -1,0 +1,6 @@
+user backend
+topic write agricard/v1/devices/+/commands
+topic read agricard/v1/devices/+/events
+
+pattern read agricard/v1/devices/%u/commands
+pattern write agricard/v1/devices/%u/events
