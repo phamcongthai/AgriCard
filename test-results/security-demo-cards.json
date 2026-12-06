@@ -1,0 +1,66 @@
+[
+  {
+    "username": "nv01",
+    "status": "PASS",
+    "checks": [
+      "JPEG APDU readback",
+      "PIN + card cryptographic proof"
+    ]
+  },
+  {
+    "username": "nv02",
+    "status": "PASS",
+    "checks": [
+      "JPEG APDU readback",
+      "PIN + card cryptographic proof"
+    ]
+  },
+  {
+    "username": "nv03",
+    "status": "PASS",
+    "checks": [
+      "JPEG APDU readback",
+      "PIN + card cryptographic proof"
+    ]
+  },
+  {
+    "username": "nv04",
+    "status": "PASS",
+    "checks": [
+      "JPEG APDU readback",
+      "PIN + card cryptographic proof"
+    ]
+  },
+  {
+    "username": "nv05",
+    "status": "PASS",
+    "checks": [
+      "JPEG APDU readback",
+      "PIN + card cryptographic proof"
+    ]
+  },
+  {
+    "username": "nv06",
+    "status": "PASS",
+    "checks": [
+      "JPEG APDU readback",
+      "PIN + card cryptographic proof"
+    ]
+  },
+  {
+    "username": "nv07",
+    "status": "PASS",
+    "checks": [
+      "JPEG APDU readback",
+      "PIN + card cryptographic proof"
+    ]
+  },
+  {
+    "username": "nv08",
+    "status": "PASS",
+    "checks": [
+      "JPEG APDU readback",
+      "PIN + card cryptographic proof"
+    ]
+  }
+]

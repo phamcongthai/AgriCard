@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "checks": [
+    "Admin logs in over HTTPS; token not persisted in browser storage",
+    "Permission administration renders without runtime errors",
+    "Reload requires reauthentication; no persistent bearer token",
+    "Kiosk UI authenticates actual virtual card using PIN and cryptographic proof",
+    "Kiosk command receives MQTT ACK and shows audit result",
+    "Logout clears kiosk session; no JavaScript errors"
+  ]
+}

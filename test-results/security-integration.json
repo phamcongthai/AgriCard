@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "time": "2026-12-06T02:10:54Z",
+  "checks": [
+    "HTTPS trusted local CA",
+    "Unknown CA rejected by default trust store",
+    "Enrollment requires password confirmation",
+    "EC public-key enrollment and proof of possession",
+    "Server rejects area outside permission group",
+    "Login token alone cannot control actuator",
+    "Signed Android-style command gets authenticated MQTT ACK",
+    "Authenticated timed irrigation acknowledged and stops automatically",
+    "Reusing consumed biometric challenge rejected",
+    "Changing action after signature rejected",
+    "Expired challenge rejected",
+    "JPEG readback from secure Oracle applet",
+    "Virtual card PIN plus random cryptographic challenge succeeds",
+    "Kiosk duplicate command nonce rejected",
+    "Secure applet blocks PIN on third consecutive failure",
+    "PIN-blocked card invalidates existing kiosk session",
+    "Logged-out session rejected"
+  ],
+  "note": "Software EC key in API tests is NOT a biometric test; see Android instrumentation separately."
+}

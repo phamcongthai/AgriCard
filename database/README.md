@@ -1,5 +1,7 @@
 # SQL bàn giao PostgreSQL
 
+**Nhánh bảo mật:** Docker security nhập lần lượt 001 → 002 → [003-security.sql](003-security.sql). Tệp 003 chỉ bổ sung bảng/cột, không xóa hoặc reset dữ liệu. Backend cũng áp dụng các khai báo idempotent tương ứng khi khởi động. Không nhập lại 002 vào DB đã có dữ liệu. Xem [SECURITY.md](../docs/SECURITY.md) để dùng DB/khóa/EEPROM riêng với main.
+
 1. `001-schema.sql`: cấu trúc, index và quan hệ; giữ đồng bộ với schema backend.
 2. `002-demo.sql`: dữ liệu hư cấu dùng để dựng demo mới (1 admin, 8 NV, 3 area, 3 bộ quyền, thiết bị/cảm biến). Từ chối nhập nếu đã có user. BCrypt là mật khẩu demo công khai; không phải bản dump database cá nhân.
 3. Khởi động backend/simulator rồi chạy `scripts/Seed-Demo.ps1`: nạp hồ sơ/PIN/ảnh từ `demo/employees.json`, tạo applet instance thật và so sánh ảnh đọc lại. Khóa AES được Setup tạo ngẫu nhiên riêng từng máy, không cần chia sẻ khóa máy dev.

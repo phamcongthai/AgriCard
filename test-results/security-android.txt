@@ -1,0 +1,6 @@
+
+vn.agricard.mobile.SecurityNativeTest:..
+
+Time: 27.676
+
+OK (2 tests)

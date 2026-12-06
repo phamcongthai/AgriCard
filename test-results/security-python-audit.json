@@ -1,0 +1,1 @@
+{"dependencies": [{"name": "cryptography", "version": "50.0.0", "vulns": []}, {"name": "paho-mqtt", "version": "2.1.0", "vulns": []}, {"name": "cffi", "version": "2.1.1", "vulns": []}, {"name": "pycparser", "version": "3.12", "vulns": []}], "fixes": []}

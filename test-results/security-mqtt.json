@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "checks": [
+    "Device 1 cannot read device 2 commands",
+    "MQTT broker hostname mismatch rejected",
+    "MQTT client without certificate rejected",
+    "Device accepts fresh authenticated command",
+    "Captured MQTT command replay does not execute again",
+    "Tampered MQTT MAC rejected",
+    "Persisted replay counter survives device restart",
+    "Expired authenticated MQTT command rejected"
+  ]
+}

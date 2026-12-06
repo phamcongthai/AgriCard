@@ -1,5 +1,29 @@
 # AgriCard — Nông trại An Nhiên
 
+**Nhánh security-branch:** phase bảo mật Android/API/Java Card và MQTT TLS với thiết bị giả lập. Firmware thật do thành viên giữ phần cứng triển khai theo [Hardware handoff](docs/HARDWARE-HANDOFF.md). **Chạy nhánh này theo [SECURITY.md](docs/SECURITY.md)**; hướng dẫn nền bên dưới dành cho chức năng ban đầu trên main.
+
+## Phase bảo mật
+
+![Luồng bảo mật AgriCard](docs/images/security-architecture.svg)
+
+<p align="center">
+  <img src="docs/images/security-kotlin-area.png" width="280" alt="Kotlin: thông số và điều khiển area được cấp" />
+  <img src="docs/images/security-kotlin-ack.png" width="280" alt="Kotlin: bơm bật sau khi ký bằng sinh trắc học và nhận MQTT ACK" />
+</p>
+
+Ảnh chụp thật từ kiểm thử Kotlin trên emulator qua HTTPS; sinh trắc học dùng fingerprint đã đăng ký trong Android Settings. Không phải mockup.
+
+![Kiosk: xác thực thẻ mật mã và kết quả MQTT ACK](docs/images/security-kiosk-mqtt.png)
+
+- Android Kotlin: Keystore + AES-GCM (thay EncryptedSharedPreferences đã deprecated), BiometricPrompt CryptoObject ký từng lệnh; widget mở app để xác thực.
+- Backend: kiểm quyền area, challenge một lần gắn phiên và tham số, giới hạn tần suất; web token chỉ RAM.
+- Thiết bị: MQTT TLS/mTLS + ACL, HMAC riêng từng device, bộ đếm bền vững và hạn lệnh; ACK thật từ simulator, không tự báo thành công bằng timer.
+- Java Card ảo: PIN + thử thách mật mã bằng khóa riêng từng thẻ; chưa phải quét NFC vật lý.
+
+Xem [cách demo và giới hạn](docs/SECURITY.md), [mở code để so với main](docs/SECURITY-COMPARE.md), [STRIDE](docs/THREAT-MODEL.md) và [giao thức bàn giao firmware](docs/MQTT-PROTOCOL.md). Chưa nghiệm thu phần cứng thật; không tuyên bố chứng nhận OWASP hay chống dịch ngược tuyệt đối.
+
+**Kết quả và phạm vi đã xác minh:** [SECURITY-REPORT.md](docs/SECURITY-REPORT.md), kèm log/JSON kiểm thử và ảnh giao diện thật.
+
 Hệ thống hoàn toàn ảo: **một farm, nhiều area, một kiosk ở cổng**, thẻ Java Card thực thi trong Oracle Simulator. Bản mới độc lập tại `D:\AgriCard`; repo `D:\agri-bot-mobileApp` không bị sửa.
 
 ## Giao diện thực tế

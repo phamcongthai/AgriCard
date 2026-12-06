@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "checks": [
+    "OFF command acknowledged",
+    "Missing device ACK becomes FAILED",
+    "Expired queued command does not start pump after resume",
+    "AUTO configuration acknowledged",
+    "Device reports auto enabled",
+    "AUTO disable acknowledged",
+    "Offline detector observes missing heartbeats",
+    "Heartbeat expiry marks device offline and blocks command",
+    "Security endpoint burst rate limited"
+  ]
+}

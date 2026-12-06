@@ -1,5 +1,9 @@
 # AgriCard — bàn giao cho người triển khai và AI
 
+## Phase bảo mật trên security-branch
+
+Nhóm có phần cứng thật do một thành viên khác phụ trách. Nhánh bảo mật có MQTT TLS và simulator thiết bị, chưa nghiệm thu firmware thật. Đọc [SECURITY.md](docs/SECURITY.md) để chạy stack riêng và [bàn giao phần cứng](docs/HARDWARE-HANDOFF.md) để tích hợp ESP32. Mô tả “hoàn toàn ảo” bên dưới áp dụng cho bản nền main; không dùng hướng dẫn main thay cho setup security.
+
 ## Đọc trước khi thao tác
 
 Đây là hệ thống nông trại **hoàn toàn ảo**, 1 farm An Nhiên, nhiều area, 1 kiosk ở cổng. Repo mới độc lập với agri-bot-mobileApp. Không cần thẻ, đầu đọc, ESP32, Eclipse hoặc PC/SC. Khuyên dùng Docker cho DB/BE/FE; bản chạy trực tiếp Windows vẫn được giữ. Không xóa database/EEPROM hay thay cấu hình Java toàn máy để sửa lỗi. Giữ UTF-8 khi đọc/ghi mã và SQL; trên Windows PowerShell 5.1 dùng `-Encoding UTF8` / `WriteAllText(..., UTF8Encoding(false))`, tránh pipe Unicode qua công cụ mặc định ASCII.

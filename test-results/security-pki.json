@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "checks": [
+    "Fresh PKI passes strict X.509 server validation",
+    "Existing identities cannot be overwritten accidentally",
+    "Certificate renewal preserves database/master/device secrets and device private keys"
+  ]
+}

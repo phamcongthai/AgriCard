@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570">
+ <defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10" fill="none" stroke="#32865d" stroke-width="2"/></marker></defs>
+ <rect width="1200" height="570" rx="24" fill="#f0f7ef"/>
+ <g font-family="Segoe UI,Arial,sans-serif" fill="#174532">
+ <text x="45" y="55" font-size="28" font-weight="700">AgriCard · Luồng bảo mật</text>
+ <text x="45" y="84" font-size="16">security-branch · phần mềm + thiết bị giả lập · firmware thật bàn giao riêng</text>
+ <g stroke="#a4c9ae" stroke-width="2" fill="white">
+ <rect x="40" y="140" width="240" height="160" rx="18"/>
+ <rect x="355" y="140" width="270" height="160" rx="18"/>
+ <rect x="700" y="140" width="190" height="160" rx="18"/>
+ <rect x="965" y="140" width="200" height="160" rx="18"/>
+ <rect x="355" y="370" width="270" height="135" rx="18"/>
+ <rect x="700" y="370" width="465" height="135" rx="18"/>
+ </g>
+ <g font-size="20" font-weight="700">
+ <text x="60" y="177">Android / Kiosk</text><text x="375" y="177">Backend + PostgreSQL</text>
+ <text x="720" y="177">MQTT Broker</text><text x="985" y="177">Thiết bị giả lập</text>
+ <text x="375" y="408">Java Card ảo</text><text x="720" y="408">Phần cứng thật — người giữ thiết bị</text>
+ </g>
+ <g font-size="16">
+ <text x="60" y="213">Keystore · AES-GCM</text><text x="60" y="243">Biometric CryptoObject</text><text x="60" y="273">Kiosk: thẻ + PIN</text>
+ <text x="375" y="213">Quyền area · chữ ký lệnh</text><text x="375" y="243">Challenge chỉ dùng một lần</text><text x="375" y="273">Audit · timeout ACK</text>
+ <text x="720" y="213">TLS / mTLS</text><text x="720" y="243">ACL theo device</text><text x="720" y="273">Không lệnh retained</text>
+ <text x="985" y="213">HMAC · seq · expiry</text><text x="985" y="243">ACK + telemetry</text><text x="985" y="273">Lưu seq qua reboot</text>
+ <text x="375" y="441">Oracle Simulator · APDU</text><text x="375" y="474">PIN + challenge-response</text>
+ <text x="720" y="441">Triển khai cùng giao thức MQTT v1</text><text x="720" y="474">Chờ tích hợp và nghiệm thu ESP32</text>
+ </g>
+ <g fill="none" stroke="#32865d" stroke-width="3" marker-end="url(#a)">
+ <path d="M280 220H345"/><path d="M625 220H690"/><path d="M890 220H955"/>
+ <path d="M490 300V360"/><path d="M1065 300V360"/>
+ </g>
+ <g font-size="13"><text x="290" y="202">HTTPS</text><text x="633" y="202">MQTTS</text></g>
+ <text x="45" y="545" font-size="14">Thẻ ảo không phát sóng NFC. Kết quả simulator không thay cho kiểm thử phần cứng thực tế.</text>
+ </g>
+</svg>

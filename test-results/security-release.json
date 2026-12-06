@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "checks": [
+    "Release R8 obfuscates security implementation classes",
+    "Release contains no local demo CA or private key files",
+    "Runtime APK DEX has no demo account passwords",
+    "Compiled release manifest disables backup, cleartext and debugging"
+  ],
+  "note": "Unsigned release built and inspected, not installed on a physical phone."
+}

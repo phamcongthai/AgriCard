@@ -1,5 +1,7 @@
 # Kết quả kiểm thử — 05/12/2026
 
+**Security branch — 06/12/2026:** xem [báo cáo bảo mật](docs/SECURITY-REPORT.md) và các tệp `test-results/security-*`. Các kết quả bên dưới là lịch sử bản nền, không thay thế bằng chứng kiểm thử phase bảo mật.
+
 Bản chạy chính: `D:\AgriCard`. Kết quả bên dưới đã được thực thi; dữ liệu demo và tài khoản qa_/ui_ do kiểm thử tạo vẫn được giữ lại.
 
 | Phạm vi | Kết quả | Bằng chứng |

@@ -1,0 +1,6 @@
+
+vn.agricard.mobile.NativeFlowTest:.
+
+Time: 148.091
+
+OK (1 test)
