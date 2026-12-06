@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api")
 public class Api implements ApplicationRunner {
+  @org.springframework.beans.factory.annotation.Autowired MqttDevices mqtt;
   final JdbcTemplate db;
   final Vault vault;
   final CardGateway gateway;
@@ -182,20 +183,19 @@ public class Api implements ApplicationRunner {
             + " TIMESTAMPTZ DEFAULT now())");
     if (db.queryForObject("SELECT count(*) FROM schema_migrations WHERE version=2", Long.class)
         == 0)
-      tx.executeWithoutResult(
-          t -> {
-            db.execute(
-                "ALTER TABLE permission_entries DROP CONSTRAINT IF EXISTS"
-                    + " permission_entries_action_check");
-            db.execute(
-                "ALTER TABLE permission_entries ADD CONSTRAINT permission_entries_action_check"
-                    + " CHECK(action IN ('VIEW','PUMP','LIGHT','AUTO'))");
-            db.execute("DROP INDEX IF EXISTS one_active_card");
-            db.execute(
-                "CREATE UNIQUE INDEX one_active_card ON cards(user_id) WHERE status IN"
-                    + " ('ACTIVE','LOCKED','PIN_BLOCKED')");
-            db.update("INSERT INTO schema_migrations(version) VALUES(2)");
-          });
+      tx.executeWithoutResult(t -> {
+        db.execute(
+            "ALTER TABLE permission_entries DROP CONSTRAINT IF EXISTS"
+                + " permission_entries_action_check");
+        db.execute(
+            "ALTER TABLE permission_entries ADD CONSTRAINT permission_entries_action_check"
+                + " CHECK(action IN ('VIEW','PUMP','LIGHT','AUTO'))");
+        db.execute("DROP INDEX IF EXISTS one_active_card");
+        db.execute(
+            "CREATE UNIQUE INDEX one_active_card ON cards(user_id) WHERE status IN"
+                + " ('ACTIVE','LOCKED','PIN_BLOCKED')");
+        db.update("INSERT INTO schema_migrations(version) VALUES(2)");
+      });
     if (db.queryForObject(
             "SELECT count(*) FROM pg_constraint WHERE conname='user_group_fk'", Long.class)
         == 0)
@@ -208,11 +208,7 @@ public class Api implements ApplicationRunner {
           "admin",
           passwords.encode(System.getenv("AGRI_ADMIN_PASSWORD")),
           "Quản trị viên");
-      db.update(
-          "INSERT INTO app_users(username,password_hash,full_name,role) VALUES(?,?,?,'NV')",
-          "nv01",
-          passwords.encode("NhanVien@2026"),
-          "Nguyễn Minh An");
+      // Demo employees/password hashes are SQL fixtures, not credentials embedded in runtime code.
     }
     if (db.queryForObject("SELECT count(*) FROM areas", Long.class) == 0) {
       for (String[] a :
@@ -419,25 +415,24 @@ public class Api implements ApplicationRunner {
                 z.user)
             == 0,
         "CCCD đã được sử dụng.");
-    return tx.execute(
-        t -> {
-          db.update(
-              "UPDATE card_requests SET status='SUPERSEDED' WHERE user_id=? AND status='REVISION'",
-              z.user);
-          long n =
-              db.queryForObject(
-                  "INSERT INTO card_requests(user_id,full_name,dob,cccd,photo,pin_cipher)"
-                      + " VALUES(?,?,?,?,?,?) RETURNING id",
-                  Long.class,
-                  z.user,
-                  name,
-                  java.sql.Date.valueOf(dob),
-                  cccd,
-                  photo,
-                  vault.encrypt(pin));
-          db.update("UPDATE app_users SET full_name=? WHERE id=?", name, z.user);
-          return Map.of("id", n);
-        });
+    return tx.execute(t -> {
+      db.update(
+          "UPDATE card_requests SET status='SUPERSEDED' WHERE user_id=? AND status='REVISION'",
+          z.user);
+      long n =
+          db.queryForObject(
+              "INSERT INTO card_requests(user_id,full_name,dob,cccd,photo,pin_cipher)"
+                  + " VALUES(?,?,?,?,?,?) RETURNING id",
+              Long.class,
+              z.user,
+              name,
+              java.sql.Date.valueOf(dob),
+              cccd,
+              photo,
+              vault.encrypt(pin));
+      db.update("UPDATE app_users SET full_name=? WHERE id=?", name, z.user);
+      return Map.of("id", n);
+    });
   }
 
   @GetMapping("/admin/overview")
@@ -526,36 +521,35 @@ public class Api implements ApplicationRunner {
     long existing = b.get("id") == null ? 0 : id(b, "id");
     need(b.get("entries") instanceof List, "Ma trận quyền chưa hợp lệ.");
     var entries = (List<Map<String, Object>>) b.get("entries");
-    return tx.execute(
-        t -> {
-          long n = existing;
-          if (n == 0)
-            n =
-                db.queryForObject(
-                    "INSERT INTO permission_groups(name,description) VALUES(?,?) RETURNING id",
-                    Long.class,
-                    name,
-                    s(b, "description"));
-          else {
-            one("SELECT id FROM permission_groups WHERE id=?", n);
-            db.update(
-                "UPDATE permission_groups SET name=?,description=? WHERE id=?",
+    return tx.execute(t -> {
+      long n = existing;
+      if (n == 0)
+        n =
+            db.queryForObject(
+                "INSERT INTO permission_groups(name,description) VALUES(?,?) RETURNING id",
+                Long.class,
                 name,
-                s(b, "description"),
-                n);
-            db.update("DELETE FROM permission_entries WHERE group_id=?", n);
-          }
-          for (var e : entries) {
-            long area = id(e, "areaId");
-            one("SELECT id FROM areas WHERE id=?", area);
-            String op = s(e, "action");
-            need(List.of("VIEW", "PUMP", "LIGHT", "AUTO").contains(op), "Thao tác không hợp lệ.");
-            db.update(
-                "INSERT INTO permission_entries VALUES(?,?,?) ON CONFLICT DO NOTHING", n, area, op);
-          }
-          log(z.user, null, null, "GROUP_UPDATE", name, "SUCCESS");
-          return Map.of("id", n);
-        });
+                s(b, "description"));
+      else {
+        one("SELECT id FROM permission_groups WHERE id=?", n);
+        db.update(
+            "UPDATE permission_groups SET name=?,description=? WHERE id=?",
+            name,
+            s(b, "description"),
+            n);
+        db.update("DELETE FROM permission_entries WHERE group_id=?", n);
+      }
+      for (var e : entries) {
+        long area = id(e, "areaId");
+        one("SELECT id FROM areas WHERE id=?", area);
+        String op = s(e, "action");
+        need(List.of("VIEW", "PUMP", "LIGHT", "AUTO").contains(op), "Thao tác không hợp lệ.");
+        db.update(
+            "INSERT INTO permission_entries VALUES(?,?,?) ON CONFLICT DO NOTHING", n, area, op);
+      }
+      log(z.user, null, null, "GROUP_UPDATE", name, "SUCCESS");
+      return Map.of("id", n);
+    });
   }
 
   @GetMapping("/admin/requests")
@@ -626,28 +620,31 @@ public class Api implements ApplicationRunner {
             .replaceAll("[^\\x20-\\x7E]", "");
     need(profile.getBytes(StandardCharsets.US_ASCII).length <= 512, "Hồ sơ thẻ quá dài.");
     long card =
-        tx.execute(
-            t -> {
-              db.update(
-                  "UPDATE card_requests SET status='PROVISIONING',reviewer_id=?,updated_at=now()"
-                      + " WHERE id=?",
-                  z.user,
-                  rid);
-              return db.queryForObject(
-                  "INSERT INTO"
-                      + " cards(user_id,request_id,serial,aid,status,profile_ascii,photo,pin_cipher)"
-                      + " VALUES(?,?,?,?,'PROVISIONING',?,?,?) RETURNING id",
-                  Long.class,
-                  user,
-                  rid,
-                  serial,
-                  aid,
-                  profile,
-                  req.get("photo"),
-                  req.get("pin_cipher"));
-            });
+        tx.execute(t -> {
+          db.update(
+              "UPDATE card_requests SET status='PROVISIONING',reviewer_id=?,updated_at=now()"
+                  + " WHERE id=?",
+              z.user,
+              rid);
+          return db.queryForObject(
+              "INSERT INTO"
+                  + " cards(user_id,request_id,serial,aid,status,profile_ascii,photo,pin_cipher)"
+                  + " VALUES(?,?,?,?,'PROVISIONING',?,?,?) RETURNING id",
+              Long.class,
+              user,
+              rid,
+              serial,
+              aid,
+              profile,
+              req.get("photo"),
+              req.get("pin_cipher"));
+        });
     try {
       String photo = req.get("photo").toString();
+      byte[] authBytes = new byte[16];
+      new java.security.SecureRandom().nextBytes(authBytes);
+      String authKey = HexFormat.of().formatHex(authBytes);
+      db.update("UPDATE cards SET auth_key_cipher=? WHERE id=?", vault.encrypt(authKey), card);
       String image =
           HexFormat.of()
               .formatHex(Base64.getDecoder().decode(photo.substring(photo.indexOf(',') + 1)));
@@ -656,16 +653,15 @@ public class Api implements ApplicationRunner {
           aid,
           vault.decrypt(req.get("pin_cipher").toString()),
           HexFormat.of().formatHex(profile.getBytes(StandardCharsets.US_ASCII)),
-          image);
-      tx.executeWithoutResult(
-          t -> {
-            db.update("UPDATE cards SET status='ACTIVE' WHERE id=?", card);
-            db.update(
-                "UPDATE card_requests SET status='ISSUED',note='',updated_at=now() WHERE id=?",
-                rid);
-            db.update("UPDATE app_users SET group_id=? WHERE id=?", group, user);
-            log(z.user, null, null, "CARD_ISSUE", serial, "SUCCESS");
-          });
+          image,
+          authKey);
+      tx.executeWithoutResult(t -> {
+        db.update("UPDATE cards SET status='ACTIVE' WHERE id=?", card);
+        db.update(
+            "UPDATE card_requests SET status='ISSUED',note='',updated_at=now() WHERE id=?", rid);
+        db.update("UPDATE app_users SET group_id=? WHERE id=?", group, user);
+        log(z.user, null, null, "CARD_ISSUE", serial, "SUCCESS");
+      });
       return Map.of("serial", serial, "id", card);
     } catch (Exception e) {
       db.update("UPDATE cards SET status='FAILED' WHERE id=?", card);
@@ -745,7 +741,18 @@ public class Api implements ApplicationRunner {
         "Thẻ hoặc tài khoản không hoạt động.");
     String[] result;
     try {
-      result = gateway.call("VERIFY", c.get("aid").toString(), pin, "", "");
+      if (c.get("auth_key_cipher") == null)
+        throw new Fault(
+            409,
+            "Thẻ cũ chưa có khóa mật mã. Admin cần thu hồi và cấp thẻ mới trên nhánh bảo mật.");
+      byte[] challenge = new byte[32];
+      new java.security.SecureRandom().nextBytes(challenge);
+      result =
+          gateway.call(
+              "PROVE", c.get("aid").toString(), pin, HexFormat.of().formatHex(challenge), "");
+      if (!CardProof.verify(
+          vault.decrypt(c.get("auth_key_cipher").toString()), challenge, result[2]))
+        throw new Fault(403, "Thẻ không chứng minh được khóa mật mã hợp lệ.");
     } catch (Fault e) {
       log(
           num(c.get("user_id")),
@@ -812,15 +819,14 @@ public class Api implements ApplicationRunner {
       throw e;
     }
     String encrypted = vault.encrypt(fresh);
-    tx.executeWithoutResult(
-        t -> {
-          db.update("UPDATE cards SET pin_cipher=? WHERE id=?", encrypted, z.card);
-          db.update(
-              "UPDATE card_requests SET pin_cipher=? WHERE id=(SELECT request_id FROM cards WHERE"
-                  + " id=?)",
-              encrypted,
-              z.card);
-        });
+    tx.executeWithoutResult(t -> {
+      db.update("UPDATE cards SET pin_cipher=? WHERE id=?", encrypted, z.card);
+      db.update(
+          "UPDATE card_requests SET pin_cipher=? WHERE id=(SELECT request_id FROM cards WHERE"
+              + " id=?)",
+          encrypted,
+          z.card);
+    });
     log(z.user, null, null, "PIN_CHANGE", "Đổi PIN thành công", "SUCCESS");
     z.last = System.currentTimeMillis();
     return Map.of("ok", true);
@@ -850,6 +856,13 @@ public class Api implements ApplicationRunner {
         area);
   }
 
+  @GetMapping("/employee/logs/{area}")
+  Object employeeLogs(HttpServletRequest r, @PathVariable long area) {
+    Session z = session(r, "NV");
+    access(z, area, "");
+    return logs(area);
+  }
+
   @GetMapping("/admin/logs")
   Object adminLogs(HttpServletRequest r, @RequestParam(required = false) Long area) {
     session(r, "ADMIN");
@@ -866,17 +879,16 @@ public class Api implements ApplicationRunner {
   Object addArea(HttpServletRequest r, @RequestBody Map<String, Object> b) {
     session(r, "ADMIN");
     String name = text(b, "name", 80);
-    return tx.execute(
-        t -> {
-          long n =
-              db.queryForObject(
-                  "INSERT INTO areas(name,description) VALUES(?,?) RETURNING id",
-                  Long.class,
-                  name,
-                  s(b, "description"));
-          setupArea(n, name);
-          return Map.of("id", n);
-        });
+    return tx.execute(t -> {
+      long n =
+          db.queryForObject(
+              "INSERT INTO areas(name,description) VALUES(?,?) RETURNING id",
+              Long.class,
+              name,
+              s(b, "description"));
+      setupArea(n, name);
+      return Map.of("id", n);
+    });
   }
 
   @PostMapping("/admin/devices/{device}/simulation")
@@ -907,10 +919,10 @@ public class Api implements ApplicationRunner {
     return Map.of("ok", true);
   }
 
-  @PostMapping("/kiosk/devices/{device}/command")
+  @PostMapping({"/kiosk/devices/{device}/command", "/employee/devices/{device}/command"})
   Object command(
       HttpServletRequest r, @PathVariable long device, @RequestBody Map<String, Object> b) {
-    Session z = session(r, "KIOSK");
+    Session z = session(r, r.getRequestURI().contains("/employee/") ? "NV" : "KIOSK");
     var d = one("SELECT * FROM devices WHERE id=?", device);
     long area = num(d.get("area_id"));
     String action = s(b, "action");
@@ -931,6 +943,7 @@ public class Api implements ApplicationRunner {
         Double.isFinite(threshold) && threshold >= 0 && threshold <= 100,
         "Ngưỡng phải từ 0 đến 100.");
     boolean enabled = Boolean.TRUE.equals(b.get("enabled"));
+    authorizeCommand(r, z, device, b);
     z.last = System.currentTimeMillis();
     if (!Boolean.TRUE.equals(d.get("online"))) {
       log(z.user, area, device, action, "Thiết bị mô phỏng đang mất kết nối", "FAILED");
@@ -946,74 +959,51 @@ public class Api implements ApplicationRunner {
             device,
             action,
             action.equals("IRRIGATE") ? seconds + " giây" : "Yêu cầu từ kiosk");
-    executor.schedule(
-        () -> {
-          try {
-            if (!Boolean.TRUE.equals(
-                one("SELECT online FROM devices WHERE id=?", device).get("online"))) {
-              db.update(
-                  "UPDATE action_logs SET status='FAILED',detail='Mất kết nối trước khi thực"
-                      + " thi',completed_at=now() WHERE id=?",
-                  logId);
-              return;
-            }
-            if (db.queryForObject(
-                    "SELECT count(*) FROM action_logs WHERE device_id=? AND id>? AND status IN"
-                        + " ('SENT','SUCCESS')",
-                    Long.class,
-                    device,
-                    logId)
-                > 0) {
-              db.update(
-                  "UPDATE action_logs SET status='SUPERSEDED',detail='Được thay thế bởi lệnh"
-                      + " mới',completed_at=now() WHERE id=?",
-                  logId);
-              return;
-            }
-            if (action.equals("AUTO"))
-              db.update(
-                  "UPDATE devices SET auto_enabled=?,threshold=?,duration=?,state=false WHERE id=?",
-                  enabled,
-                  threshold,
-                  seconds,
-                  device);
-            else
-              db.update(
-                  "UPDATE devices SET state=?,auto_enabled=false WHERE id=?",
-                  !action.equals("OFF"),
-                  device);
-            db.update(
-                "UPDATE action_logs SET status='SUCCESS',detail='Thiết bị ảo xác"
-                    + " nhận',completed_at=now() WHERE id=?",
-                logId);
-            if (action.equals("IRRIGATE"))
-              executor.schedule(
-                  () -> {
-                    if (db.queryForObject(
-                            "SELECT count(*) FROM action_logs WHERE device_id=? AND id>? AND action"
-                                + " IN ('ON','OFF','IRRIGATE','AUTO')",
-                            Long.class,
-                            device,
-                            logId)
-                        == 0) {
-                      db.update("UPDATE devices SET state=false WHERE id=?", device);
-                      log(0, area, device, "IRRIGATION_END", "Hết thời gian tưới", "SUCCESS");
-                    }
-                  },
-                  seconds,
-                  TimeUnit.SECONDS);
-          } catch (Exception e) {
-            db.update(
-                "UPDATE action_logs SET status='FAILED',completed_at=now() WHERE id=?", logId);
-          }
-        },
-        1200,
-        TimeUnit.MILLISECONDS);
+    try {
+      mqtt.send(device, area, logId, action, seconds, threshold, enabled);
+    } catch (RuntimeException error) {
+      db.update(
+          "UPDATE action_logs SET status='FAILED',detail='MQTT unavailable',completed_at=now()"
+              + " WHERE id=?",
+          logId);
+      throw error;
+    }
     return Map.of("id", logId, "status", "SENT");
+  }
+
+  void authorizeCommand(HttpServletRequest r, Session z, long device, Map<String, Object> b) {
+    String nonce = text(b, "requestId", 80);
+    need(nonce.matches("[a-zA-Z0-9-]{16,80}"), "Mã lệnh không hợp lệ.");
+    if (z.role.equals("NV")) {
+      String cid = s(b, "challengeId");
+      var rows =
+          db.queryForList(
+              "SELECT * FROM security_challenges WHERE id=? AND user_id=? AND expires_at>now()",
+              cid,
+              z.user);
+      if (rows.isEmpty()) throw new Fault(403, "Xác thực thao tác đã hết hạn hoặc đã sử dụng.");
+      var c = rows.getFirst();
+      var keys = db.queryForList("SELECT public_key FROM biometric_keys WHERE user_id=?", z.user);
+      boolean valid =
+          !keys.isEmpty()
+              && c.get("intent_hash").equals(CommandProof.sha256(CommandProof.intent(device, b)))
+              && c.get("session_hash")
+                  .equals(CommandProof.sha256(Objects.toString(r.getHeader("Authorization"), "")))
+              && CommandProof.verify(
+                  keys.getFirst().get("public_key").toString(),
+                  c.get("payload").toString(),
+                  s(b, "signature"));
+      if (!valid) throw new Fault(403, "Bằng chứng mật mã không hợp lệ.");
+      if (db.update("DELETE FROM security_challenges WHERE id=? AND expires_at>now()", cid) != 1)
+        throw new Fault(409, "Bằng chứng đã được sử dụng.");
+    }
+    if (db.update("INSERT INTO command_nonces(id) VALUES(?) ON CONFLICT DO NOTHING", nonce) != 1)
+      throw new Fault(409, "Lệnh đã được gửi; từ chối phát lại.");
   }
 
   @Scheduled(fixedDelay = 10000)
   public void sample() {
+    if (System.getenv("AGRI_MQTT_URI") != null) return;
     for (var sensor : db.queryForList("SELECT * FROM sensors")) {
       String type = sensor.get("type").toString();
       double base =
@@ -1035,32 +1025,6 @@ public class Api implements ApplicationRunner {
     db.update("DELETE FROM sensor_readings WHERE measured_at<now()-interval '7 days'");
   }
 
-  @Scheduled(fixedDelay = 15000)
-  public void autoWater() {
-    for (var d :
-        db.queryForList(
-            "SELECT d.*,r.value FROM devices d JOIN sensors s ON s.area_id=d.area_id AND"
-                + " s.type='SOIL' JOIN LATERAL(SELECT value FROM sensor_readings WHERE"
-                + " sensor_id=s.id ORDER BY measured_at DESC LIMIT 1)r ON true WHERE d.auto_enabled"
-                + " AND d.online AND d.type='PUMP' AND NOT d.state")) {
-      long device = num(d.get("id")), area = num(d.get("area_id"));
-      if (((Number) d.get("value")).doubleValue() < ((Number) d.get("threshold")).doubleValue()) {
-        db.update("UPDATE devices SET state=true WHERE id=?", device);
-        log(0, area, device, "AUTO_START", "Độ ẩm dưới ngưỡng", "SUCCESS");
-        executor.schedule(
-            () -> {
-              if (Boolean.TRUE.equals(
-                  one("SELECT auto_enabled FROM devices WHERE id=?", device).get("auto_enabled"))) {
-                db.update("UPDATE devices SET state=false WHERE id=?", device);
-                log(0, area, device, "AUTO_END", "Kết thúc chu kỳ tưới tự động", "SUCCESS");
-              }
-            },
-            num(d.get("duration")),
-            TimeUnit.SECONDS);
-      }
-    }
-  }
-
   @GetMapping("/health")
   Object health() {
     return Map.of(
@@ -1069,7 +1033,9 @@ public class Api implements ApplicationRunner {
         "database",
         db.queryForObject("SELECT version()", String.class).split(" on ")[0],
         "mode",
-        "VIRTUAL",
+        System.getenv("AGRI_MQTT_URI") == null
+            ? "VIEW_ONLY_NO_MQTT"
+            : "SECURITY_MQTT_VIRTUAL_DEVICES",
         "farm",
         "Nông trại An Nhiên");
   }

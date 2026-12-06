@@ -11,14 +11,24 @@ public class CardGateway {
 
   public synchronized String[] call(
       String operation, String aid, String pin, String extra, String photo) {
+    return call(operation, aid, pin, extra, photo, "");
+  }
+
+  public synchronized String[] call(
+      String operation, String aid, String pin, String extra, String photo, String authKey) {
     try {
       String sim = tools + "/tools/oracle-javacard-26.0";
       Process p =
           new ProcessBuilder(
-                  System.getenv("JAVA_HOME") + "/bin/" +
-                      (System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java"),
+                  System.getenv("JAVA_HOME")
+                      + "/bin/"
+                      + (System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java"),
                   "--module-path",
-                  sim + "/client/AMService" + java.io.File.pathSeparator + sim + "/client/COMService",
+                  sim
+                      + "/client/AMService"
+                      + java.io.File.pathSeparator
+                      + sim
+                      + "/client/COMService",
                   "--add-modules",
                   "ALL-MODULE-PATH",
                   "-cp",
@@ -39,19 +49,20 @@ public class CardGateway {
               + extra
               + ";"
               + photo
+              + ";"
+              + authKey
               + "\n";
       p.getOutputStream().write(line.getBytes(java.nio.charset.StandardCharsets.UTF_8));
       p.getOutputStream().close();
       var output =
-          CompletableFuture.supplyAsync(
-              () -> {
-                try {
-                  return new String(
-                      p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                } catch (Exception e) {
-                  throw new RuntimeException(e);
-                }
-              });
+          CompletableFuture.supplyAsync(() -> {
+            try {
+              return new String(
+                  p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (Exception e) {
+              throw new RuntimeException(e);
+            }
+          });
       if (!p.waitFor(45, TimeUnit.SECONDS)) {
         p.destroyForcibly();
         throw new Api.Fault(503, "Thẻ ảo phản hồi quá thời gian. Vui lòng thử lại.");

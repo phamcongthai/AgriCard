@@ -12,3 +12,10 @@ CREATE TABLE IF NOT EXISTS sensor_readings(id BIGSERIAL PRIMARY KEY,sensor_id BI
 CREATE INDEX IF NOT EXISTS reading_sensor_time ON sensor_readings(sensor_id,measured_at DESC);
 CREATE TABLE IF NOT EXISTS action_logs(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES app_users,area_id BIGINT REFERENCES areas,device_id BIGINT REFERENCES devices,action TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '',status TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),completed_at TIMESTAMPTZ);
 CREATE INDEX IF NOT EXISTS log_area_time ON action_logs(area_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS biometric_keys(user_id BIGINT PRIMARY KEY REFERENCES app_users,public_key TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS security_challenges(id TEXT PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES app_users,payload TEXT NOT NULL,intent_hash TEXT NOT NULL,session_hash TEXT NOT NULL,expires_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE IF NOT EXISTS command_nonces(id TEXT PRIMARY KEY,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS auth_key_cipher TEXT;
+
+CREATE TABLE IF NOT EXISTS mqtt_sequences(device_id BIGINT PRIMARY KEY REFERENCES devices,seq BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS device_heartbeats(device_id BIGINT PRIMARY KEY REFERENCES devices,last_seen TIMESTAMPTZ NOT NULL);

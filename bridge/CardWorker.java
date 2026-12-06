@@ -11,7 +11,7 @@ import javax.smartcardio.*;
 /** Local process boundary. Sensitive arguments go through stdin, never command line/logs. */
 public class CardWorker {
   static final HexFormat H = HexFormat.of();
-  static final String PKG = "aid:F04147524901", CLASS = "aid:F0414752490101";
+  static final String PKG = "aid:F04147524902", CLASS = "aid:F0414752490201";
 
   static class SW extends Exception {
     int value;
@@ -56,9 +56,11 @@ public class CardWorker {
       var tf =
           TerminalFactory.getInstance(
               "SocketCardTerminalFactoryType",
-              List.of(new InetSocketAddress(
-                  System.getenv().getOrDefault("AGRI_SIMULATOR_HOST", "127.0.0.1"),
-                  Integer.parseInt(System.getenv().getOrDefault("AGRI_SIMULATOR_PORT", "9085")))),
+              List.of(
+                  new InetSocketAddress(
+                      System.getenv().getOrDefault("AGRI_SIMULATOR_HOST", "127.0.0.1"),
+                      Integer.parseInt(
+                          System.getenv().getOrDefault("AGRI_SIMULATOR_PORT", "9085")))),
               "SocketCardTerminalProvider");
       card = tf.terminals().list().get(0).connect("*");
       if (p[0].equals("PROVISION")) {
@@ -89,6 +91,7 @@ public class CardWorker {
         select(card, p[1]);
         send(card, 0x10, 0, H.parseHex(p[2]), false);
         send(card, 0x20, 0, H.parseHex(p[2]), false);
+        send(card, 0x11, 0, H.parseHex(p[5]), false);
         write(card, 0x30, H.parseHex(p[3]));
         write(card, 0x31, H.parseHex(p[4]));
         byte[] status = send(card, 0x50, 0, null, true);
@@ -123,7 +126,9 @@ public class CardWorker {
           byte[] image =
               p[0].equals("READ")
                   ? read(card, 0x41, ((st[5] & 255) << 8) | (st[6] & 255))
-                  : new byte[0];
+                  : p[0].equals("PROVE")
+                      ? send(card, 0x60, 0, H.parseHex(p[3]), false)
+                      : new byte[0];
           System.out.println("OK|" + H.formatHex(info) + "|" + H.formatHex(image));
         }
       }
