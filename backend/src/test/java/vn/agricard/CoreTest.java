@@ -50,6 +50,7 @@ class CoreTest {
         mock(JdbcTemplate.class),
         vault(),
         mock(CardGateway.class),
+        mock(HardwareGateway.class),
         mock(PlatformTransactionManager.class)) {
       @Override
       Map<String, Object> one(String sql, Object... args) {

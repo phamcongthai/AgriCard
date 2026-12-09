@@ -26,6 +26,7 @@ public class Api implements ApplicationRunner {
   final JdbcTemplate db;
   final Vault vault;
   final CardGateway gateway;
+  final HardwareGateway hardware;
   final TransactionTemplate tx;
   final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(11);
   final Map<String, Session> sessions = new ConcurrentHashMap<>();
@@ -53,10 +54,16 @@ public class Api implements ApplicationRunner {
     }
   }
 
-  public Api(JdbcTemplate d, Vault v, CardGateway g, PlatformTransactionManager tm) {
+  public Api(
+      JdbcTemplate d,
+      Vault v,
+      CardGateway g,
+      HardwareGateway hw,
+      PlatformTransactionManager tm) {
     db = d;
     vault = v;
     gateway = g;
+    hardware = hw;
     tx = new TransactionTemplate(tm);
   }
 
@@ -1045,6 +1052,31 @@ public class Api implements ApplicationRunner {
             device,
             action,
             action.equals("IRRIGATE") ? seconds + " giây" : "Yêu cầu từ kiosk");
+    String hwId =
+        hardware != null && hardware.isConnected() ? hardware.getDeviceIdForArea(area) : null;
+    if (hwId != null) {
+      String type = String.valueOf(d.get("type"));
+      try {
+        switch (action) {
+          case "ON" -> {
+            if ("PUMP".equals(type)) hardware.sendPumpCommand(hwId, true);
+            else hardware.sendLightCommand(hwId, true);
+          }
+          case "OFF" -> {
+            if ("PUMP".equals(type)) hardware.sendPumpCommand(hwId, false);
+            else hardware.sendLightCommand(hwId, false);
+          }
+          case "IRRIGATE" -> hardware.sendIrrigateCommand(hwId, seconds);
+          case "AUTO" -> hardware.updateAutoModeConfig(hwId, enabled, threshold, seconds, 3600);
+        }
+      } catch (Exception e) {
+        db.update(
+            "UPDATE action_logs SET status='FAILED',detail=?,completed_at=now() WHERE id=?",
+            "Lỗi gửi lệnh MQTT: " + e.getMessage(),
+            logId);
+        throw new Fault(502, "Không gửi được lệnh tới phần cứng qua MQTT.");
+      }
+    }
     executor.schedule(
         () -> {
           try {
@@ -1086,8 +1118,16 @@ public class Api implements ApplicationRunner {
       default -> db.update("UPDATE devices SET state=?,auto_enabled=false,irrigation_ends_at=NULL WHERE id=?",
           action.equals("ON"), device);
     }
-    db.update("UPDATE action_logs SET status='SUCCESS',detail='Thiết bị ảo xác nhận',"
-        + "completed_at=statement_timestamp() WHERE id=?", logId);
+    Long areaId = db.queryForObject("SELECT area_id FROM devices WHERE id=?", Long.class, device);
+    String ackDetail =
+        areaId != null && hardware != null && hardware.isAreaBound(areaId)
+            ? "Thiết bị phần cứng MQTT xác nhận"
+            : "Thiết bị ảo xác nhận";
+    db.update(
+        "UPDATE action_logs SET status='SUCCESS',detail=?,completed_at=statement_timestamp()"
+            + " WHERE id=?",
+        ackDetail,
+        logId);
   }
 
   @Scheduled(fixedDelay = 250)
@@ -1109,6 +1149,9 @@ public class Api implements ApplicationRunner {
   @Scheduled(fixedDelay = 10000)
   public void sample() {
     for (var sensor : db.queryForList("SELECT * FROM sensors")) {
+      if (hardware != null && hardware.isAreaBound(num(sensor.get("area_id")))) {
+        continue;
+      }
       String type = sensor.get("type").toString();
       double base =
           switch (type) {
@@ -1155,7 +1198,9 @@ public class Api implements ApplicationRunner {
         "database",
         db.queryForObject("SELECT version()", String.class).split(" on ")[0],
         "mode",
-        "VIRTUAL",
+        hardware != null && hardware.isConnected() ? "MQTT" : "VIRTUAL",
+        "mqttConnected",
+        hardware != null && hardware.isConnected(),
         "farm",
         "Trang trại An Nhiên");
   }
