@@ -41,8 +41,9 @@ class NativeUi(val activity: Activity) {
         setOnClickListener { action() }
     }
     fun field(parent: LinearLayout, label: String, value: String = "", password: Boolean = false, numeric: Boolean = false): EditText {
-        add(parent, text(label, 13f, muted, true), 6)
-        return EditText(activity).apply {
+        val input = EditText(activity).apply {
+            id = View.generateViewId()
+            isSaveEnabled = !password
             setText(value); textSize = 15f; setTextColor(ink); setSingleLine(true)
             inputType = when { password && numeric -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
                 password -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -51,7 +52,12 @@ class NativeUi(val activity: Activity) {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             background = shape(Color.WHITE, 10, true); setPadding(dp(12), dp(12), dp(12), dp(12))
             contentDescription = label
-            add(parent, this, 16)
         }
+        add(parent, text(label, 13f, muted, true).apply { labelFor = input.id }, 6)
+        val field = if (password) {
+            input.withPasswordToggle(label, muted, R.drawable.eye, R.drawable.eye_off)
+        } else input
+        add(parent, field, 16)
+        return input
     }
 }

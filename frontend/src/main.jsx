@@ -9,8 +9,6 @@ import {
   ArrowRight,
   Lock,
   User,
-  Eye,
-  EyeOff,
   AlertTriangle,
   CheckCircle2,
   X,
@@ -31,6 +29,7 @@ import {
   routes,
   Brand,
   Field,
+  PasswordField,
   Button,
 } from "./shared";
 function App() {
@@ -131,7 +130,7 @@ function Landing() {
   return (
     <div className="landing">
       <Brand />
-      <div className="eyebrow">NÔNG NGHIỆP THÔNG MINH · THẺ JAVA CARD</div>
+      <div className="eyebrow">Hệ thống trang trại thông minh</div>
       <h1>
         Một trang trại.
         <br />
@@ -178,8 +177,7 @@ function Landing() {
   );
 }
 function Login({ mode, signed, run }) {
-  const [busy, setBusy] = useState(false),
-    [visible, setVisible] = useState(false);
+  const [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -245,24 +243,13 @@ function Login({ mode, signed, run }) {
                 placeholder={mode === "admin" ? "admin" : "Tài khoản được cấp"}
               />
             </Field>
-            <Field label="Mật khẩu">
-              <div className="password">
-                <input
-                  name="password"
-                  type={visible ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  placeholder="Nhập mật khẩu"
-                />
-                <button
-                  type="button"
-                  aria-label="Hiện mật khẩu"
-                  onClick={() => setVisible(!visible)}
-                >
-                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </Field>
+            <PasswordField
+              label="Mật khẩu"
+              name="password"
+              autoComplete="current-password"
+              required
+              placeholder="Nhập mật khẩu"
+            />
             <Button type="submit" disabled={busy} variant="full">
               {busy ? "Đang đăng nhập…" : "Đăng nhập"}
               <ArrowRight size={18} />

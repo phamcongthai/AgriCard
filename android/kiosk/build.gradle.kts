@@ -26,6 +26,7 @@ android {
     }
     buildFeatures { buildConfig = true }
     sourceSets["main"].kotlin.srcDir("../shared/src/main/java")
+    sourceSets["main"].res.srcDir("../shared/src/main/res")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

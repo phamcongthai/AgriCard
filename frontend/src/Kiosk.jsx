@@ -22,6 +22,7 @@ import {
   Badge,
   Button,
   Field,
+  PasswordField,
   Empty,
   Modal,
   Brand,
@@ -502,17 +503,15 @@ export default function Kiosk({ user, signed, logout, notify, run }) {
                   ))}
                 </select>
               </Field>
-              <Field label="PIN thẻ">
-                <input
-                  name="pin"
-                  type="password"
-                  inputMode="numeric"
-                  pattern="[0-9]{4,8}"
-                  required
-                  maxLength={8}
-                  autoComplete="off"
-                />
-              </Field>
+              <PasswordField
+                label="PIN thẻ"
+                name="pin"
+                inputMode="numeric"
+                pattern="[0-9]{4,8}"
+                required
+                maxLength={8}
+                autoComplete="off"
+              />
               <Button
                 type="submit"
                 disabled={busy || !cards.length}
@@ -549,17 +548,15 @@ export default function Kiosk({ user, signed, logout, notify, run }) {
                 ["newPin", "PIN mới"],
                 ["confirmPin", "Nhập lại PIN mới"],
               ].map(([n, l]) => (
-                <Field key={n} label={l}>
-                  <input
-                    name={n}
-                    type="password"
-                    pattern="[0-9]{4,8}"
-                    inputMode="numeric"
-                    required
-                    maxLength={8}
-                    autoComplete="off"
-                  />
-                </Field>
+                <PasswordField
+                  key={n} label={l}
+                  name={n}
+                  pattern="[0-9]{4,8}"
+                  inputMode="numeric"
+                  required
+                  maxLength={8}
+                  autoComplete="off"
+                />
               ))}
               <Button type="submit" disabled={busy} variant="full">
                 Đổi PIN

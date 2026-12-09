@@ -87,6 +87,27 @@ class CoreTest {
   }
 
   @Test
+  void widgetReadsOnlyItsEmployeesCurrentAreasAndEndsWithLoginSession() {
+    Api api = api();
+    String password = "example-password";
+    when(api.db.queryForList(contains("WHERE username=?"), eq("demo")))
+        .thenReturn(List.of(Map.of("id", 12L, "full_name", "Demo", "role", "NV", "active", true,
+            "password_hash", api.passwords.encode(password))));
+    when(api.db.queryForList(contains("permission_entries"), eq(12L)))
+        .thenReturn(List.of(Map.of("id", 3L, "name", "Area C"))).thenReturn(List.of());
+    var credentials = (Map<?, ?>) api.login(Map.of("username", "demo", "password", password, "sensorWidget", true));
+    var widget = request((String) credentials.get("widgetAccess"));
+    var login = request((String) credentials.get("token"));
+    assertEquals(List.of(Map.of("id", 3L, "name", "Area C", "readings", List.of())), api.widgetAreas(widget));
+    assertEquals(List.of(), api.widgetAreas(widget));
+    for (String role : List.of("NV", "KIOSK", "ADMIN"))
+      assertEquals(401, assertThrows(Api.Fault.class, () -> api.session(widget, role)).status);
+    assertEquals(401, assertThrows(Api.Fault.class, () -> api.widgetAreas(login)).status);
+    api.logout(login);
+    assertEquals(401, assertThrows(Api.Fault.class, () -> api.widgetAreas(widget)).status);
+  }
+
+  @Test
   void sensorPollingDoesNotRefreshSession() {
     Api api = api();
     Api.Session s = new Api.Session(1, 2, "KIOSK");

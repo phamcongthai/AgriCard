@@ -2,8 +2,8 @@
 
 Giao diện Android được viết bằng **Kotlin + native Android Views**, gọi REST bằng HttpURLConnection ở executor riêng. Không WebView, không load trang React. AGP 9.2.1 có [built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin); không thêm kotlin-android plugin trùng lặp.
 
-- MainActivity.kt: đăng nhập, trang chủ, khu vực được cấp, gửi hồ sơ/ảnh/PIN, trạng thái duyệt/bổ sung/từ chối, danh sách thẻ, đổi mật khẩu app, đổi URL máy chủ và đăng xuất.
-- ApiClient.kt: JSON API, header Bearer, timeout, lỗi HTTP; token chỉ trong RAM. Server URL là giá trị duy nhất lưu trong preferences.
+- MainActivity.kt: đăng nhập, trang chủ, khu vực được cấp, gửi hồ sơ/ảnh/PIN, trạng thái duyệt/bổ sung/từ chối, danh sách thẻ, đổi mật khẩu app và đăng xuất.
+- ApiClient.kt: JSON API, header Bearer, timeout, lỗi HTTP; token chỉ trong RAM.
 - Portrait.kt: document picker → decode có giới hạn → crop 160×200 → JPEG <=12.288 byte. Giữ Unicode ở DB, backend chuyển không dấu khi ghi thẻ.
 - NativeUi.kt: native controls, màu xanh đồng nhất hệ thống, ScrollView và label accessibility.
 
@@ -23,6 +23,14 @@ Từ thư mục `android`, chạy `.\gradlew.bat :kiosk:assembleDebug`. APK nằ
 
 ## Build app nhân viên
 
+Trong **Trang chủ → Khu vực được cấp**, chạm vào một khu vực để xem số đo cảm biến và thời điểm đo gần nhất. App cập nhật mỗi 15 giây khi đang xem, hoặc khi nhấn **Làm mới**. Các lệnh điều khiển thiết bị cần phiên kiosk đã xác thực thẻ và quyền thao tác tại khu vực đó.
+
+Để theo dõi ngoài màn hình chính Android, mở một khu vực, chọn **Ghim widget lên màn hình chính** rồi xác nhận với Android. Bạn cũng có thể nhấn giữ khoảng trống trên màn hình chính, chọn **Tiện ích → Cảm biến AgriCard**, rồi chạm vào widget để chọn khu vực. Mỗi widget theo dõi một khu vực và hiển thị nhiệt độ, độ ẩm không khí, độ ẩm đất, ánh sáng cùng thời điểm của mẫu mới nhất.
+
+Chạm vào tên khu vực để mở chi tiết, **Đổi khu vực** để chọn lại, hoặc **Làm mới** để lấy số đo mới. Android lên lịch cập nhật nền khoảng 30 phút một lần và có thể trì hoãn để tiết kiệm pin. Widget dùng quyền chỉ đọc gắn với phiên nhân viên. Khi hết phiên, chạm vào widget để đăng nhập lại. Đăng xuất sẽ ẩn số đo trên các widget của app.
+
+Trên giả lập, app mặc định kết nối tới `http://10.0.2.2:8180`. Bản nâng cấp tiếp tục dùng địa chỉ đã lưu. Để đặt máy chủ khi cài APK demo lên điện thoại, chạy `.\scripts\Android.ps1 -Device <mã-thiết-bị> -ServerUrl http://192.168.1.20:8180` từ thư mục gốc và thay IP bằng địa chỉ backend. Dùng `-Port 8180` để kết nối qua USB.
+
 Mở thư mục `android` trong Android Studio, cài Android SDK 37, build app. Hoặc:
 
 ```powershell
@@ -36,7 +44,7 @@ Gradle daemon toolchain 21 được wrapper tự tải nếu cần. APK tại `a
 
 ## Kiểm thử giao diện thật
 
-NativeFlowTest dùng UIAutomator trên emulator: sai/đúng login, server config, chọn ảnh qua Android document picker, ngày sinh, Unicode họ tên, PIN mismatch, gửi hồ sơ, yêu cầu bổ sung và gửi lại, admin cấp thẻ qua API thật, xem thẻ/ảnh, đổi mật khẩu và login lại, lỗi kết nối. Các bước admin dùng API để điều khiển trạng thái; thao tác nhân viên chạy trên native UI.
+NativeFlowTest dùng UIAutomator trên emulator: sai/đúng login, kết nối đến máy chủ đã cấu hình khi cài, chọn ảnh qua Android document picker, ngày sinh, Unicode họ tên, PIN mismatch, gửi hồ sơ, yêu cầu bổ sung và gửi lại, admin cấp thẻ qua API thật, xem thẻ/ảnh, đổi mật khẩu và login lại, lỗi kết nối. Các bước admin dùng API để điều khiển trạng thái; thao tác nhân viên chạy trên native UI.
 
 Test mặc định backend Docker cổng 8181, card đã cấu hình, SQL demo có admin và group 1. Chỉ rõ emulator để không chạy nhầm điện thoại cá nhân:
 

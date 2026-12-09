@@ -117,10 +117,7 @@ powershell -ExecutionPolicy Bypass -File D:\AgriCard\scripts\Android.ps1 -Device
 ```
 
 - Kiosk tự kết nối khi mở. Địa chỉ backend của kiosk có thể đặt [khi triển khai APK](android/README.md#agricard-kiosk).
-- Trong app nhân viên, nút **Cấu hình máy chủ**:
-  - Emulator: `http://10.0.2.2:8180`.
-  - Điện thoại USB sau `adb reverse tcp:8180 tcp:8180`: `http://127.0.0.1:8180`.
-  - Điện thoại cùng LAN: `http://IP-máy-chạy-BE:8180`; Windows cần cho phép cổng 8180 trên mạng riêng nếu dùng LAN.
+- App nhân viên mặc định dùng `http://10.0.2.2:8180` trên giả lập và giữ địa chỉ đã lưu khi nâng cấp. Khi cài bằng `scripts/Android.ps1`, dùng `-Port 8180` để kết nối qua USB hoặc `-ServerUrl http://192.168.1.20:8180` để kết nối qua LAN. Thay IP ví dụ bằng địa chỉ máy chạy backend.
 - Android 17 / API 37 cần cho phép **mạng nội bộ** khi app yêu cầu. Không có quyền thì không thể truy cập BE nội bộ.
 - App cần máy chủ đang chạy. Không yêu cầu NFC, đầu đọc hoặc thẻ vật lý.
 

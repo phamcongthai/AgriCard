@@ -48,7 +48,7 @@ def run(device, image, capture=False):
                "-e", "capture", str(capture).lower(),
                "vn.agricard.kiosk.test/androidx.test.runner.AndroidJUnitRunner"]
         result = subprocess.check_output(cmd, text=True, encoding="utf-8", errors="replace", timeout=360)
-        if "OK (1 test)" not in result:
+        if not re.search(r"^OK \([1-9]\d* tests?\)\s*$", result, re.MULTILINE):
             raise RuntimeError(result)
         outcome = compose("exec", "-T", "db", "psql", "-XAtq", "-U", "agricard", "-c",
                           """SELECT count(DISTINCT l.action), bool_and(NOT d.state AND d.threshold=33)

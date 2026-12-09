@@ -1,15 +1,15 @@
 package vn.agricard.mobile
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -31,6 +31,12 @@ class MainActivity : Activity() {
     private var username = ""
     private var page = "home"
     private var overview: JSONObject? = null
+    private var sensorAreaId = 0L
+    private var pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var choosingWidget = false
+    private var editingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var widgetGrant = ""
+    private var homeScrollY = 0
     private var portrait = ""
     private var draftName = ""
     private var draftDob = ""
@@ -40,22 +46,46 @@ class MainActivity : Activity() {
     private var cccdInput: EditText? = null
     private var photoPreview: ImageView? = null
     private val labels = mapOf("PENDING" to "Chờ duyệt", "REVISION" to "Cần bổ sung", "REJECTED" to "Từ chối", "ISSUED" to "Đã cấp", "PROVISIONING" to "Đang ghi thẻ", "FAILED" to "Thất bại", "ACTIVE" to "Hoạt động", "LOCKED" to "Đã khóa", "PIN_BLOCKED" to "PIN đã khóa", "REVOKED" to "Đã thu hồi")
-    private val actions = mapOf("VIEW" to "Xem khu vực", "PUMP" to "Điều khiển bơm", "LIGHT" to "Điều khiển đèn", "AUTO" to "Cấu hình tự động")
+    private val kioskActions = mapOf("PUMP" to "Điều khiển bơm", "LIGHT" to "Điều khiển đèn", "AUTO" to "Cấu hình tự động")
     private val poll = object : Runnable {
-        override fun run() { if (api.token.isNotEmpty() && !busy && page in listOf("home", "card")) refresh(); handler.postDelayed(this, 15000) }
+        override fun run() { if (api.token.isNotEmpty() && !busy && page in listOf("home", "card", "sensors")) refresh(quiet = true); handler.postDelayed(this, 15000) }
     }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         ui = NativeUi(this)
-        api = ApiClient(getPreferences(0).getString("server", "http://10.0.2.2:8180")!!)
+        api = ApiClient(employeeServer(this))
         window.statusBarColor = ui.dark; window.navigationBarColor = Color.WHITE
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         renderLogin()
+        acceptWidgetIntent(intent)
         localPermission()
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { navigateBack() }
         }
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        acceptWidgetIntent(intent)
+    }
+    private fun acceptWidgetIntent(intent: Intent) {
+        if (intent.action !in listOf(SensorWidget.OPEN, SensorWidget.CHOOSE)) return
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (!SensorWidget.owns(this, id)) return
+        pendingWidgetId = id
+        choosingWidget = intent.action == SensorWidget.CHOOSE
+        if (api.token.isNotEmpty()) refresh()
+    }
+    private fun widgetAccess() = SensorWidget.access(this)?.takeIf { it.grant == widgetGrant }
+    private fun clearSession() {
+        if (widgetAccess() != null) SensorWidget.signedOut(this)
+        widgetGrant = ""
+        api.token = ""
+        overview = null
+        portrait = ""
+        page = "home"
+        renderLogin()
     }
     override fun onResume() { super.onResume(); handler.postDelayed(poll, 15000) }
     override fun onPause() { handler.removeCallbacks(poll); super.onPause() }
@@ -67,17 +97,21 @@ class MainActivity : Activity() {
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
-        if (requestCode == 72 && results.firstOrNull() != PackageManager.PERMISSION_GRANTED) message("Cần cho phép mạng nội bộ để kết nối máy chủ. Bấm Máy chủ để thử lại.", true)
+        if (requestCode == 72 && results.firstOrNull() != PackageManager.PERMISSION_GRANTED) message("Hãy cho phép AgriCard truy cập mạng nội bộ trong cài đặt ứng dụng.", true)
     }
     private fun frame(title: String, subtitle: String, navigation: Boolean = true) {
         root = ui.column().apply { setBackgroundColor(ui.background); fitsSystemWindows = true }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12)); setBackgroundColor(Color.WHITE) }
-        header.addView(ui.text("❧  AgriCard", 23f, ui.dark, true), LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(ui.button("Máy chủ", true) { configure() })
+        header.addView(ui.text("AgriCard", 23f, ui.dark, true).apply {
+            val logo = getDrawable(R.drawable.ic_leaf)?.apply { setBounds(0, 0, ui.dp(30), ui.dp(30)) }
+            setCompoundDrawablesRelative(logo, null, null, null)
+            compoundDrawablePadding = ui.dp(8)
+            gravity = Gravity.CENTER_VERTICAL
+        })
         root.addView(header)
         val scroll = ScrollView(this).apply { isFillViewport = true }
         content = ui.column().apply { setPadding(ui.dp(20), ui.dp(24), ui.dp(20), ui.dp(24)) }
-        ui.add(content, ui.text("AN NHIÊN FARM", 11f, ui.green, true), 8)
+        ui.add(content, ui.text("Hệ thống trang trại thông minh", 11f, ui.green, true), 8)
         ui.add(content, ui.text(title, 30f, ui.ink, true), 8)
         ui.add(content, ui.text(subtitle, 14f, ui.muted), 20)
         status = ui.text("", 14f); status.visibility = View.GONE; ui.add(content, status)
@@ -104,15 +138,21 @@ class MainActivity : Activity() {
         status.setTextColor(if (error) Color.rgb(166, 39, 39) else ui.green)
         if (error) (content.parent as? ScrollView)?.smoothScrollTo(0, 0)
     }
-    private fun <T> task(work: () -> T, done: (T) -> Unit) {
+    private fun <T> task(work: () -> T, showProgress: Boolean = true, done: (T) -> Unit) {
         if (busy) return
-        busy = true; message("Đang xử lý…")
+        busy = true
+        if (showProgress) message("Đang xử lý…")
         executor.execute {
-            try { val value = work(); handler.post { if (!isDestroyed) { busy = false; status.visibility = View.GONE; done(value) } } }
+            try { val value = work(); handler.post { if (!isDestroyed) {
+                busy = false
+                status.visibility = View.GONE
+                done(value)
+                if (!busy && pendingWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && api.token.isNotEmpty()) refresh()
+            } } }
             catch (e: Exception) { handler.post { if (!isDestroyed) {
                 busy = false
-                if (e is ApiFailure && e.status == 401 && api.token.isNotEmpty()) { api.token = ""; overview = null; page = "home"; renderLogin() }
-                message(if (e is ApiFailure || e is IllegalArgumentException) e.message.orEmpty() else "Không kết nối được máy chủ. Kiểm tra mạng và địa chỉ trong Máy chủ.", true)
+                if (e is ApiFailure && api.token.isNotEmpty() && e.status in listOf(401, 403)) clearSession()
+                message(if (e is ApiFailure || e is IllegalArgumentException) e.message.orEmpty() else "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.", true)
             } } }
         }
     }
@@ -126,14 +166,65 @@ class MainActivity : Activity() {
             if (u.isEmpty() || p.isEmpty()) { message("Nhập tên đăng nhập và mật khẩu.", true); return@button }
             localPermission()
             task({
-                val result = api.call("/auth/login", JSONObject().put("username", u).put("password", p))
+                val result = api.call("/auth/login", JSONObject().put("username", u).put("password", p).put("sensorWidget", true))
                 if (result.optString("role") != "NV") throw ApiFailure(403, "App này dành cho nhân viên. Admin sử dụng giao diện web.")
                 result
-            }) { result -> username = u; name = result.getString("name"); api.token = result.getString("token"); password.text.clear(); page = "home"; refresh() }
+            }) { result ->
+                username = u
+                name = result.getString("name")
+                api.token = result.getString("token")
+                widgetGrant = result.optString("widgetAccess")
+                SensorWidget.signedIn(this, api.server, result)
+                password.text.clear()
+                page = "home"
+                refresh()
+            }
         })
-        ui.add(content, ui.text("Mật khẩu dùng cho app. PIN dùng xác thực thẻ tại kiosk.", 13f, ui.muted))
     }
-    private fun refresh() { task({ api.call("/employee/overview") }) { overview = it; renderPage() } }
+    private fun refresh(quiet: Boolean = false) {
+        val requestedPage = page
+        task({ api.call("/employee/overview") }, showProgress = !quiet) { data ->
+            val offset = (content.parent as ScrollView).scrollY
+            val previous = overview
+            overview = data
+            val areas = data.getJSONArray("areas")
+            val access = widgetAccess()
+            if (access != null) SensorWidget.render(this, areas)
+            if (pendingWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                val id = pendingWidgetId
+                pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+                if (SensorWidget.owns(this, id)) {
+                    val selected = access?.let { SensorWidget.selectedArea(this, id, it) }
+                    if (!choosingWidget && selected != null && (0 until areas.length()).any { areas.getJSONObject(it).getLong("id") == selected }) {
+                        sensorAreaId = selected
+                        page = "sensors"
+                    } else {
+                        editingWidgetId = id
+                        page = "widget"
+                    }
+                    renderPage()
+                    return@task
+                }
+            }
+            // Sensor samples change frequently, but the home screen only displays area grants.
+            if (quiet && page == "home" && requestedPage == page && previous != null &&
+                previous.optJSONArray("requests")?.toString() == data.optJSONArray("requests")?.toString() &&
+                previous.optJSONArray("cards")?.toString() == data.optJSONArray("cards")?.toString() &&
+                areaGrants(previous) == areaGrants(data)) return@task
+            renderPage()
+            if (page == requestedPage && offset > 0) {
+                val scroll = content.parent as ScrollView
+                scroll.post { scroll.scrollTo(0, offset) }
+            }
+        }
+    }
+    private fun areaGrants(data: JSONObject): List<Triple<Long, String, String>> {
+        val areas = data.getJSONArray("areas")
+        return (0 until areas.length()).map { index ->
+            val area = areas.getJSONObject(index)
+            Triple(area.getLong("id"), area.getString("name"), area.optJSONArray("permissions")?.toString().orEmpty())
+        }
+    }
     private fun latest() = overview?.optJSONArray("requests")?.optJSONObject(0)
     private fun liveCard(): JSONObject? {
         val cards = overview?.optJSONArray("cards") ?: return null
@@ -141,7 +232,26 @@ class MainActivity : Activity() {
     }
     private fun canRequest() = liveCard() == null && latest()?.optString("status") !in listOf("PENDING", "PROVISIONING", "FAILED")
     private fun renderPage() {
-        when (page) { "card" -> renderCard(); "account" -> renderAccount(); "request" -> renderRequest(); else -> renderHome() }
+        when (page) { "widget" -> renderWidgetAreas(); "sensors" -> renderSensors(); "card" -> renderCard(); "account" -> renderAccount(); "request" -> renderRequest(); else -> renderHome() }
+    }
+    private fun renderWidgetAreas() {
+        frame("Chọn khu vực", "Widget sẽ hiển thị cảm biến của khu vực bạn chọn.", false)
+        val areas = overview?.getJSONArray("areas") ?: JSONArray()
+        val access = widgetAccess()
+        if (access == null) message("Hãy đăng nhập lại để kết nối widget.", true)
+        else if (areas.length() == 0) message("Bạn chưa được cấp khu vực để theo dõi.")
+        else for (i in 0 until areas.length()) {
+            val area = areas.getJSONObject(i)
+            ui.add(content, ui.button(area.getString("name"), true) {
+                if (!SensorWidget.owns(this, editingWidgetId) || widgetAccess() != access) return@button
+                SensorWidget.bind(this, editingWidgetId, access, area.getLong("id"))
+                SensorWidget.render(this, areas)
+                page = "home"
+                renderHome()
+                moveTaskToBack(true)
+            })
+        }
+        ui.add(content, ui.button("Quay lại", true) { navigateBack() })
     }
     private fun renderHome() {
         frame("Xin chào,\n${name.split(' ').takeLast(2).joinToString(" ")}", "Một kết nối nhỏ, cùng chăm sóc trang trại xanh.")
@@ -163,11 +273,59 @@ class MainActivity : Activity() {
         if (areas.length() == 0) ui.add(content, ui.text("Chưa được gán khu vực. Quyền sẽ có sau khi admin cấp thẻ.", 14f, ui.muted))
         for (i in 0 until areas.length()) {
             val area = areas.getJSONObject(i); val panel = ui.panel(content)
-            ui.add(panel, ui.text(area.getString("name"), 18f, ui.dark, true))
+            val areaName = area.getString("name")
+            val heading = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            heading.addView(ui.text(areaName, 18f, ui.dark, true), LinearLayout.LayoutParams(0, -2, 1f))
+            heading.addView(ui.text("›", 22f, ui.green))
+            ui.add(panel, heading, 6)
             val permissions = area.optJSONArray("permissions") ?: JSONArray()
-            ui.add(panel, ui.text((0 until permissions.length()).joinToString(" · ") { actions[permissions.getJSONObject(it).optString("action")] ?: "Xem khu vực" }, 13f, ui.muted))
+            val kioskRights = (0 until permissions.length()).mapNotNull { kioskActions[permissions.getJSONObject(it).optString("action")] }
+            ui.add(panel, ui.text("Xem cảm biến", 14f, ui.green), if (kioskRights.isEmpty()) 0 else 4)
+            if (kioskRights.isNotEmpty()) ui.add(panel, ui.text("Tại kiosk · " + kioskRights.joinToString(" · "), 13f, ui.muted), 0)
+            panel.apply {
+                isFocusable = true
+                contentDescription = "Xem cảm biến $areaName"
+                val ripple = TypedValue()
+                if (theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true))
+                    foreground = getDrawable(ripple.resourceId)
+                setOnClickListener {
+                    homeScrollY = (content.parent as ScrollView).scrollY
+                    sensorAreaId = area.getLong("id")
+                    page = "sensors"
+                    // Wait for a fresh permission-filtered overview before showing measurements.
+                    sensorFrame(areaName)
+                    refresh()
+                }
+            }
         }
         ui.add(content, ui.button("Làm mới", true) { refresh() })
+    }
+    private fun sensorFrame(areaName: String) {
+        frame(areaName, "Cảm biến hiện tại", false)
+        val navigation = LinearLayout(this).apply {
+            addView(ui.button("Quay lại", true) { navigateBack() })
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(ui.button("Làm mới", true) { refresh() })
+        }
+        ui.add(content, navigation, 14)
+    }
+    private fun renderSensors() {
+        val areas = overview?.optJSONArray("areas") ?: JSONArray()
+        val area = (0 until areas.length()).map { areas.getJSONObject(it) }.find { it.getLong("id") == sensorAreaId }
+        if (area == null) {
+            page = "home"
+            renderHome()
+            message("Khu vực này không còn trong danh sách được cấp.")
+            return
+        }
+        sensorFrame(area.getString("name"))
+        ui.addSensorReadings(content, area.optJSONArray("readings") ?: JSONArray())
+        widgetAccess()?.let { access ->
+            ui.add(content, ui.button("Ghim widget lên màn hình chính", true) {
+                if (!SensorWidget.pin(this, sensorAreaId, access))
+                    message("Nhấn giữ màn hình chính, mở Tiện ích và chọn Cảm biến AgriCard.")
+            })
+        }
     }
     private fun renderCard() {
         frame("Thẻ của tôi", "Danh tính của bạn trong trang trại.")
@@ -248,22 +406,24 @@ class MainActivity : Activity() {
             task({ api.call("/me/password",JSONObject().put("oldPassword",old.text.toString()).put("newPassword",n)) }) { old.text.clear();fresh.text.clear();confirm.text.clear();message("Đã đổi mật khẩu.") }
         })
         ui.add(content,ui.button("Đăng xuất",true) {
-            if (!busy) task({ api.call("/auth/logout",JSONObject()) }) { api.token="";overview=null;portrait="";page="home";renderLogin() }
+            if (!busy) {
+                val session = ApiClient(api.server).also { it.token = api.token }
+                pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+                clearSession()
+                executor.execute { runCatching { session.call("/auth/logout", JSONObject()) } }
+            }
         })
-    }
-    private fun configure() {
-        if (busy) return
-        val input = EditText(this).apply { setText(api.server); setSingleLine(true); contentDescription="Địa chỉ máy chủ" }
-        val dialog=AlertDialog.Builder(this).setTitle("Máy chủ AgriCard").setMessage("Emulator: http://10.0.2.2:8180\nUSB: http://127.0.0.1:8180\nDocker: dùng cổng WEB_PORT đã cấu hình.").setView(input).setNegativeButton("Hủy",null).setPositiveButton("Kết nối",null).create()
-        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val server=input.text.toString().trim().trimEnd('/');val uri=Uri.parse(server)
-            if (uri.scheme !in listOf("http","https") || uri.host.isNullOrEmpty() || uri.userInfo!=null || (!uri.path.isNullOrEmpty() && uri.path!="/")) { input.error="Địa chỉ phải là http(s)://máy-chủ:cổng";return@setOnClickListener }
-            api.server=server;api.token="";overview=null;portrait="";page="home";getPreferences(0).edit().putString("server",server).apply();dialog.dismiss();renderLogin();localPermission();message("Đã lưu máy chủ. Vui lòng đăng nhập lại.")
-        } };dialog.show()
     }
     @Deprecated("Native back navigation")
     override fun onBackPressed() { navigateBack() }
     private fun navigateBack() {
+        if (page == "sensors" && api.token.isNotEmpty()) {
+            page = "home"
+            renderHome()
+            val scroll = content.parent as ScrollView
+            scroll.post { scroll.scrollTo(0, homeScrollY) }
+            return
+        }
         if (busy) return
         if (api.token.isNotEmpty() && page!="home") { page="home";portrait="";renderHome() } else finish()
     }

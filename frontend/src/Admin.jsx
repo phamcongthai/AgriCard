@@ -26,6 +26,7 @@ import {
   Badge,
   Button,
   Field,
+  PasswordField,
   Empty,
   Modal,
   Brand,
@@ -428,14 +429,28 @@ export default function Admin({ user, logout, notify, run }) {
                               </td>
                               <td>
                                 {u.role !== "ADMIN" && (
-                                  <Button
-                                    variant="small secondary"
-                                    onClick={() =>
-                                      setModal({ type: "editUser", user: u })
-                                    }
-                                  >
-                                    Quản lý
-                                  </Button>
+                                  <div className="employee-actions">
+                                    <Button
+                                      variant="small secondary"
+                                      onClick={() =>
+                                        setModal({ type: "editUser", user: u })
+                                      }
+                                    >
+                                      Quản lý
+                                    </Button>
+                                    <Button
+                                      variant="small danger"
+                                      aria-label={`Xóa nhân viên ${u.full_name} (@${u.username})`}
+                                      onClick={() =>
+                                        setModal({
+                                          type: "deleteUser",
+                                          user: u,
+                                        })
+                                      }
+                                    >
+                                      Xóa
+                                    </Button>
+                                  </div>
                                 )}
                               </td>
                             </tr>
@@ -732,6 +747,7 @@ export default function Admin({ user, logout, notify, run }) {
             {
               users: "Tạo tài khoản nhân viên",
               editUser: "Quản lý nhân viên",
+              deleteUser: "Xóa nhân viên",
               groups: "Ma trận phân quyền",
               areas: "Thêm khu vực",
               review: "Chi tiết yêu cầu cấp thẻ",
@@ -772,30 +788,61 @@ export default function Admin({ user, logout, notify, run }) {
                   pattern="[a-zA-Z0-9_.-]{3,40}"
                 />
               </Field>
-              <Field
+              <PasswordField
                 label="Mật khẩu ban đầu"
                 hint="Tối thiểu 8 ký tự. Bàn giao riêng cho nhân viên."
-              >
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={8}
-                />
-              </Field>
-              <Field label="Xác nhận mật khẩu">
-                <input
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                />
-              </Field>
+                name="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+              />
+              <PasswordField
+                label="Xác nhận mật khẩu"
+                name="confirmPassword"
+                autoComplete="new-password"
+                required
+              />
               <Button type="submit" disabled={busy} variant="full">
                 Tạo tài khoản
               </Button>
             </form>
+          )}
+          {modal.type === "deleteUser" && (
+            <>
+              <p>
+                Xóa <strong>{modal.user.full_name}</strong> (@
+                {modal.user.username}) khỏi danh sách nhân viên?
+              </p>
+              <p>
+                Nhân viên sẽ mất quyền truy cập. Thẻ đã cấp sẽ bị thu hồi và các
+                yêu cầu cấp thẻ còn mở sẽ được đóng. Lịch sử thao tác vẫn được
+                lưu.
+              </p>
+              <div className="modal-actions">
+                <Button
+                  variant="secondary"
+                  autoFocus
+                  disabled={busy}
+                  onClick={() => setModal(null)}
+                >
+                  Hủy
+                </Button>
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() =>
+                    mutate(
+                      "/admin/users/" + modal.user.id,
+                      undefined,
+                      "Đã xóa nhân viên",
+                      "DELETE",
+                    )
+                  }
+                >
+                  Xóa nhân viên
+                </Button>
+              </div>
+            </>
           )}
           {modal.type === "editUser" && (
             <form
@@ -1018,11 +1065,14 @@ export default function Admin({ user, logout, notify, run }) {
     </div>
   );
 }
+const controlActions = ["PUMP", "LIGHT", "AUTO"];
+
 function GroupEditor({ group, areas, busy, save }) {
   const [selected, setSelected] = useState(
     new Set((group?.entries || []).map((e) => e.area_id + ":" + e.action)),
   );
-  function toggle(key) {
+  function toggle(areaId, action) {
+    const key = areaId + ":" + action;
     setSelected((old) => {
       const n = new Set(old);
       n.has(key) ? n.delete(key) : n.add(key);
@@ -1052,16 +1102,18 @@ function GroupEditor({ group, areas, busy, save }) {
       </Field>
       <div className="info-note">
         <ShieldCheck size={18} />
-        Có ít nhất một quyền tại area thì nhân viên thấy được area và toàn bộ
-        lịch sử của area đó.
+        Quyền điều khiển bao gồm quyền xem cảm biến và lịch sử của khu vực. Chọn
+        “Chỉ giám sát” nếu nhân viên chỉ cần theo dõi.
       </div>
       <div className="table-wrap">
         <table className="matrix">
           <thead>
             <tr>
-              <th>Area</th>
-              {Object.entries(actions).map(([k, v]) => (
-                <th key={k}>{v}</th>
+              <th scope="col">Khu vực</th>
+              {controlActions.map((op) => (
+                <th scope="col" key={op}>
+                  {actions[op]}
+                </th>
               ))}
             </tr>
           </thead>
@@ -1070,14 +1122,30 @@ function GroupEditor({ group, areas, busy, save }) {
               <tr key={a.id}>
                 <td>
                   <strong>{a.name}</strong>
+                  {!controlActions.some((op) =>
+                    selected.has(a.id + ":" + op),
+                  ) && (
+                    <button
+                      type="button"
+                      className="monitor-only"
+                      aria-label={"Chỉ giám sát " + a.name}
+                      aria-pressed={selected.has(a.id + ":VIEW")}
+                      onClick={() => toggle(a.id, "VIEW")}
+                    >
+                      {selected.has(a.id + ":VIEW") && (
+                        <Check size={13} aria-hidden="true" />
+                      )}
+                      Chỉ giám sát
+                    </button>
+                  )}
                 </td>
-                {Object.keys(actions).map((op) => (
+                {controlActions.map((op) => (
                   <td key={op}>
                     <input
                       aria-label={a.name + " " + actions[op]}
                       type="checkbox"
                       checked={selected.has(a.id + ":" + op)}
-                      onChange={() => toggle(a.id + ":" + op)}
+                      onChange={() => toggle(a.id, op)}
                     />
                   </td>
                 ))}

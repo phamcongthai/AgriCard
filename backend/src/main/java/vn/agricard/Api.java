@@ -132,6 +132,10 @@ public class Api implements ApplicationRunner {
 
   Session session(HttpServletRequest r, String expected) {
     String key = Objects.toString(r.getHeader("Authorization"), "").replaceFirst("^Bearer ", "");
+    return session(key, expected);
+  }
+
+  private Session session(String key, String expected) {
     Session z = sessions.get(key);
     if (z == null) throw new Fault(401, "Vui lòng đăng nhập.");
     long timeout = z.role.equals("KIOSK") ? 135000 : 8 * 3600000;
@@ -287,20 +291,21 @@ public class Api implements ApplicationRunner {
 
   @PostMapping("/auth/login")
   Object login(@RequestBody Map<String, Object> b) {
-    var rows = db.queryForList("SELECT * FROM app_users WHERE username=?", s(b, "username"));
+    var rows = db.queryForList(
+        "SELECT * FROM app_users WHERE username=? AND deleted_at IS NULL", s(b, "username"));
     if (rows.isEmpty()
         || !passwords.matches(s(b, "password"), rows.getFirst().get("password_hash").toString()))
       throw new Fault(401, "Tài khoản hoặc mật khẩu không đúng.");
     var u = rows.getFirst();
     if (!Boolean.TRUE.equals(u.get("active"))) throw new Fault(403, "Tài khoản đã bị khóa.");
     String role = u.get("role").toString();
-    return Map.of(
-        "token",
-        token(new Session(num(u.get("id")), 0, role)),
-        "role",
-        role,
-        "name",
-        u.get("full_name"));
+    String key = token(new Session(num(u.get("id")), 0, role));
+    var result = new HashMap<String, Object>(Map.of("token", key, "role", role, "name", u.get("full_name")));
+    if ("NV".equals(role) && Boolean.TRUE.equals(b.get("sensorWidget"))) {
+      result.put("widgetAccess", vault.encrypt("sensor-widget/" + key));
+      result.put("userId", u.get("id"));
+    }
+    return result;
   }
 
   @PostMapping("/auth/logout")
@@ -337,25 +342,46 @@ public class Api implements ApplicationRunner {
     return areas(null);
   }
 
-  Object areas(Session z) {
-    List<Map<String, Object>> list =
-        z == null
+  private List<Map<String, Object>> visibleAreas(Session z) {
+    return z == null
             ? db.queryForList("SELECT * FROM areas WHERE active ORDER BY id")
             : db.queryForList(
                 "SELECT DISTINCT a.* FROM areas a JOIN permission_entries p ON p.area_id=a.id JOIN"
                     + " app_users u ON u.group_id=p.group_id WHERE u.id=? AND a.active ORDER BY"
                     + " a.id",
                 z.user);
+  }
+
+  private List<Map<String, Object>> latestReadings(long area) {
+    return db.queryForList(
+        "SELECT s.id,s.type,s.unit,x.value,x.measured_at FROM sensors s LEFT JOIN LATERAL"
+            + " (SELECT value,measured_at FROM sensor_readings WHERE sensor_id=s.id ORDER BY"
+            + " measured_at DESC LIMIT 1)x ON true WHERE s.area_id=? ORDER BY s.id", area);
+  }
+
+  @GetMapping("/employee/widget/areas")
+  Object widgetAreas(HttpServletRequest r) {
+    String auth = Objects.toString(r.getHeader("Authorization"), "");
+    String prefix = "sensor-widget/";
+    if (!auth.startsWith("Bearer ") || auth.length() > 512) throw new Fault(401, "Vui lòng đăng nhập lại.");
+    String grant;
+    try {
+      grant = vault.decrypt(auth.substring(7));
+    } catch (IllegalStateException invalid) {
+      throw new Fault(401, "Vui lòng đăng nhập lại.");
+    }
+    if (!grant.startsWith(prefix)) throw new Fault(401, "Vui lòng đăng nhập lại.");
+    Session employee = session(grant.substring(prefix.length()), "NV");
+    return visibleAreas(employee).stream().map(a -> Map.of(
+        "id", a.get("id"), "name", a.get("name"), "readings", latestReadings(num(a.get("id"))))).toList();
+  }
+
+  Object areas(Session z) {
+    var list = visibleAreas(z);
     for (var a : list) {
       long n = num(a.get("id"));
       a.put("devices", db.queryForList("SELECT * FROM devices WHERE area_id=? ORDER BY id", n));
-      a.put(
-          "readings",
-          db.queryForList(
-              "SELECT s.id,s.type,s.unit,x.value,x.measured_at FROM sensors s LEFT JOIN LATERAL"
-                  + " (SELECT value,measured_at FROM sensor_readings WHERE sensor_id=s.id ORDER BY"
-                  + " measured_at DESC LIMIT 1)x ON true WHERE s.area_id=? ORDER BY s.id",
-              n));
+      a.put("readings", latestReadings(n));
       if (z != null)
         a.put(
             "permissions",
@@ -433,8 +459,9 @@ public class Api implements ApplicationRunner {
         "Bạn đã có thẻ. Liên hệ admin để thu hồi/cấp lại.");
     need(
         db.queryForObject(
-                "SELECT count(*) FROM card_requests WHERE cccd=? AND user_id<>? AND status NOT IN"
-                    + " ('REJECTED','REVISION')",
+                "SELECT count(*) FROM card_requests r JOIN app_users u ON u.id=r.user_id"
+                    + " WHERE r.cccd=? AND r.user_id<>? AND u.deleted_at IS NULL"
+                    + " AND r.status NOT IN ('REJECTED','REVISION')",
                 Long.class,
                 cccd,
                 z.user)
@@ -442,6 +469,7 @@ public class Api implements ApplicationRunner {
         "CCCD đã được sử dụng.");
     return tx.execute(
         t -> {
+          lockCurrentUser(z.user);
           db.update(
               "UPDATE card_requests SET status='SUPERSEDED' WHERE user_id=? AND status='REVISION'",
               z.user);
@@ -466,7 +494,7 @@ public class Api implements ApplicationRunner {
     session(r, "ADMIN");
     return Map.of(
         "users",
-        db.queryForObject("SELECT count(*) FROM app_users WHERE role='NV'", Long.class),
+        db.queryForObject("SELECT count(*) FROM app_users WHERE role='NV' AND deleted_at IS NULL", Long.class),
         "pending",
         db.queryForObject(
             "SELECT count(*) FROM card_requests WHERE status IN ('PENDING','FAILED')", Long.class),
@@ -488,8 +516,8 @@ public class Api implements ApplicationRunner {
     session(r, "ADMIN");
     return db.queryForList(
         "SELECT u.id,u.username,u.full_name,u.role,u.active,u.group_id,u.created_at,g.name"
-            + " group_name FROM app_users u LEFT JOIN permission_groups g ON g.id=u.group_id ORDER"
-            + " BY u.id");
+            + " group_name FROM app_users u LEFT JOIN permission_groups g ON g.id=u.group_id"
+            + " WHERE u.deleted_at IS NULL ORDER BY u.id");
   }
 
   @PostMapping("/admin/users")
@@ -512,14 +540,38 @@ public class Api implements ApplicationRunner {
   Object updateUser(
       HttpServletRequest r, @PathVariable long uid, @RequestBody Map<String, Object> b) {
     Session z = session(r, "ADMIN");
-    var u = one("SELECT role FROM app_users WHERE id=?", uid);
+    var u = one("SELECT role FROM app_users WHERE id=? AND deleted_at IS NULL", uid);
     need(!u.get("role").equals("ADMIN"), "Không sửa quản trị viên tại đây.");
     Long group = b.get("groupId") == null ? null : id(b, "groupId");
     if (group != null) one("SELECT id FROM permission_groups WHERE id=?", group);
     boolean active = Boolean.TRUE.equals(b.get("active"));
-    db.update("UPDATE app_users SET active=?,group_id=? WHERE id=?", active, group, uid);
+    if (db.update("UPDATE app_users SET active=?,group_id=? WHERE id=? AND deleted_at IS NULL",
+            active, group, uid) == 0)
+      throw new Fault(404, "Không tìm thấy nhân viên.");
     if (!active) sessions.entrySet().removeIf(e -> e.getValue().user == uid);
     log(z.user, null, null, "USER_UPDATE", "Tài khoản #" + uid, "SUCCESS");
+    return Map.of("ok", true);
+  }
+
+  private Map<String, Object> lockCurrentUser(long uid) {
+    return one("SELECT role,username FROM app_users WHERE id=? AND deleted_at IS NULL FOR NO KEY UPDATE", uid);
+  }
+
+  @DeleteMapping("/admin/users/{uid}")
+  Object deleteUser(HttpServletRequest r, @PathVariable long uid) {
+    Session admin = session(r, "ADMIN");
+    tx.executeWithoutResult(t -> {
+      var user = lockCurrentUser(uid);
+      if (!"NV".equals(user.get("role"))) throw new Fault(403, "Không thể xóa quản trị viên.");
+      db.update("UPDATE app_users SET deleted_at=now(),active=false,group_id=NULL WHERE id=?", uid);
+      db.update("UPDATE cards SET status='REVOKED' WHERE user_id=?"
+          + " AND status IN ('ACTIVE','LOCKED','PIN_BLOCKED','PROVISIONING')", uid);
+      db.update("UPDATE card_requests SET status='REJECTED',note=?,reviewer_id=?,updated_at=now()"
+          + " WHERE user_id=? AND status IN ('PENDING','REVISION','FAILED','PROVISIONING')",
+          "Đã đóng do xóa tài khoản nhân viên.", admin.user, uid);
+      log(admin.user, null, null, "USER_DELETE", user.get("username") + " (#" + uid + ")", "SUCCESS");
+    });
+    sessions.entrySet().removeIf(e -> e.getValue().user == uid);
     return Map.of("ok", true);
   }
 
@@ -649,11 +701,11 @@ public class Api implements ApplicationRunner {
     long card =
         tx.execute(
             t -> {
-              db.update(
-                  "UPDATE card_requests SET status='PROVISIONING',reviewer_id=?,updated_at=now()"
-                      + " WHERE id=?",
-                  z.user,
-                  rid);
+              lockCurrentUser(user);
+              need(db.update(
+                      "UPDATE card_requests SET status='PROVISIONING',reviewer_id=?,updated_at=now()"
+                          + " WHERE id=? AND status IN ('PENDING','FAILED')", z.user, rid) == 1,
+                  "Yêu cầu đã được xử lý.");
               return db.queryForObject(
                   "INSERT INTO"
                       + " cards(user_id,request_id,serial,aid,status,profile_ascii,photo,pin_cipher)"
@@ -680,6 +732,7 @@ public class Api implements ApplicationRunner {
           image);
       tx.executeWithoutResult(
           t -> {
+            lockCurrentUser(user);
             db.update("UPDATE cards SET status='ACTIVE',crypto_version=2,rsa_public_key=? WHERE id=?", provisioned[3], card);
             db.update(
                 "UPDATE card_requests SET status='ISSUED',note='',updated_at=now() WHERE id=?",
@@ -689,10 +742,10 @@ public class Api implements ApplicationRunner {
           });
       return Map.of("serial", serial, "id", card);
     } catch (Exception e) {
-      db.update("UPDATE cards SET status='FAILED' WHERE id=?", card);
+      db.update("UPDATE cards SET status='FAILED' WHERE id=? AND status='PROVISIONING'", card);
       db.update(
           "UPDATE card_requests SET status='FAILED',note='Ghi thẻ chưa hoàn tất. Admin có thể thử"
-              + " lại.',updated_at=now() WHERE id=?",
+              + " lại.',updated_at=now() WHERE id=? AND status='PROVISIONING'",
           rid);
       log(z.user, null, null, "CARD_ISSUE", serial, "FAILED");
       throw e;
@@ -721,7 +774,8 @@ public class Api implements ApplicationRunner {
     need(
         List.of("ACTIVE", "LOCKED", "PIN_BLOCKED").contains(c.get("status")),
         "Thẻ đã thu hồi hoặc cấp lỗi.");
-    db.update("UPDATE cards SET status=? WHERE id=?", status, cid);
+    need(db.update("UPDATE cards SET status=? WHERE id=? AND status=?", status, cid, c.get("status")) == 1,
+        "Trạng thái thẻ đã thay đổi. Vui lòng làm mới.");
     sessions.entrySet().removeIf(e -> e.getValue().card == cid);
     log(z.user, null, null, "CARD_" + status, c.get("serial").toString(), "SUCCESS");
     return Map.of("ok", true);

@@ -18,6 +18,7 @@ import {
   Badge,
   Button,
   Field,
+  PasswordField,
   Empty,
   Modal,
   Brand,
@@ -288,31 +289,25 @@ export default function Employee({ user, logout, notify, run }) {
                     }
                   }}
                 >
-                  <Field label="Mật khẩu hiện tại">
-                    <input
-                      name="oldPassword"
-                      type="password"
-                      autoComplete="current-password"
-                      required
-                    />
-                  </Field>
-                  <Field label="Mật khẩu mới">
-                    <input
-                      name="newPassword"
-                      type="password"
-                      autoComplete="new-password"
-                      minLength={8}
-                      required
-                    />
-                  </Field>
-                  <Field label="Xác nhận mật khẩu mới">
-                    <input
-                      name="confirmPassword"
-                      type="password"
-                      autoComplete="new-password"
-                      required
-                    />
-                  </Field>
+                  <PasswordField
+                    label="Mật khẩu hiện tại"
+                    name="oldPassword"
+                    autoComplete="current-password"
+                    required
+                  />
+                  <PasswordField
+                    label="Mật khẩu mới"
+                    name="newPassword"
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                  />
+                  <PasswordField
+                    label="Xác nhận mật khẩu mới"
+                    name="confirmPassword"
+                    autoComplete="new-password"
+                    required
+                  />
                   <Button type="submit" disabled={busy} variant="full">
                     Lưu mật khẩu
                   </Button>
@@ -394,28 +389,24 @@ export default function Employee({ user, logout, notify, run }) {
               </Field>
             </div>
             <div className="form-grid">
-              <Field label="PIN thẻ">
-                <input
-                  name="pin"
-                  type="password"
-                  required
-                  inputMode="numeric"
-                  pattern="[0-9]{4,8}"
-                  maxLength={8}
-                  autoComplete="new-password"
-                />
-              </Field>
-              <Field label="Nhập lại PIN">
-                <input
-                  name="confirmPin"
-                  type="password"
-                  required
-                  inputMode="numeric"
-                  pattern="[0-9]{4,8}"
-                  maxLength={8}
-                  autoComplete="new-password"
-                />
-              </Field>
+              <PasswordField
+                label="PIN thẻ"
+                name="pin"
+                required
+                inputMode="numeric"
+                pattern="[0-9]{4,8}"
+                maxLength={8}
+                autoComplete="new-password"
+              />
+              <PasswordField
+                label="Nhập lại PIN"
+                name="confirmPin"
+                required
+                inputMode="numeric"
+                pattern="[0-9]{4,8}"
+                maxLength={8}
+                autoComplete="new-password"
+              />
             </div>
             <div className="info-note">
               <Lock size={18} />

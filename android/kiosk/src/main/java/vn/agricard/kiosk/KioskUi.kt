@@ -9,6 +9,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import vn.agricard.mobile.withPasswordToggle
 
 internal class KioskUi(val ctx: Context) {
     fun dp(n: Int) = (n * ctx.resources.displayMetrics.density + 0.5f).toInt()
@@ -83,7 +84,7 @@ internal class KioskUi(val ctx: Context) {
                 numeric -> InputType.TYPE_CLASS_NUMBER
                 else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             }
-            setText(value); textSize = 18f; setTextColor(ink); setSingleLine(true)
+            setText(value); textSize = 18f; setTextColor(ink)
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             isSaveEnabled = false; contentDescription = label
             background = android.graphics.drawable.StateListDrawable().apply {
@@ -93,7 +94,11 @@ internal class KioskUi(val ctx: Context) {
             minHeight = dp(52); pad(this, 14, 10)
         }
         add(parent, text(label, 14, ink, true).apply { labelFor = input.id }, 5)
-        add(parent, input, 18)
+        val field = if (password) {
+            input.withPasswordToggle(label, muted, R.drawable.eye, R.drawable.eye_off)
+        } else input
+        add(parent, field, 18)
         return input
     }
+
 }

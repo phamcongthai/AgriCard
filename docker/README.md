@@ -69,7 +69,7 @@ Mã Kotlin trong `android/app/src/main/java/vn/agricard/mobile`, không dùng We
 - USB `adb reverse tcp:8180 tcp:8180`: `http://127.0.0.1:8180`.
 - Điện thoại LAN: `http://IP-máy-chạy-Docker:8180`; mở Windows Firewall cho cổng web trên mạng riêng nếu cần.
 
-Android 17/API 37 cần quyền mạng nội bộ. Bấm Máy chủ trong app để cấu hình URL. PIN chỉ có ở form gửi hồ sơ, không lưu bằng SharedPreferences và không hiển thị trên thẻ.
+Android 17/API 37 cần quyền mạng nội bộ. Để dùng địa chỉ LAN, truyền `-ServerUrl http://IP-máy-chạy-Docker:8180` khi cài app bằng `scripts/Android.ps1`. Với USB, dùng `-Port 8180`. PIN chỉ có ở form gửi hồ sơ, không lưu bằng SharedPreferences và không hiển thị trên thẻ.
 
 ## Test và sao lưu
 

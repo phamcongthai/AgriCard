@@ -1,5 +1,5 @@
-import React from "react";
-import { Leaf, Sprout, X } from "lucide-react";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { Eye, EyeOff, Leaf, Sprout, X } from "lucide-react";
 export const labels = {
   PENDING: "Chờ duyệt",
   REVISION: "Cần bổ sung",
@@ -42,6 +42,7 @@ export const actionLabels = {
   PIN_CHANGE_FAILED: "Đổi PIN thất bại",
   PIN_SYNC: "Đồng bộ PIN sau xác thực thẻ",
   USER_UPDATE: "Cập nhật nhân viên",
+  USER_DELETE: "Xóa nhân viên",
   GROUP_UPDATE: "Cập nhật bộ quyền",
   SESSION_END: "Kết thúc phiên",
 };
@@ -128,6 +129,43 @@ export function Field({ label, children, hint }) {
     </label>
   );
 }
+export function PasswordField({ label, hint, ...props }) {
+  const id = useId();
+  const input = useRef(null);
+  const [visible, setVisible] = useState(false);
+  const secret = props.inputMode === "numeric" ? "PIN" : "mật khẩu";
+  useEffect(() => {
+    const form = input.current.form;
+    const hide = () => setVisible(false);
+    form?.addEventListener("reset", hide);
+    return () => form?.removeEventListener("reset", hide);
+  }, []);
+  return (
+    <div className="field">
+      <label id={id + "-label"} htmlFor={id}>{label}</label>
+      <div className="password">
+        <input
+          {...props}
+          id={id}
+          ref={input}
+          type={visible ? "text" : "password"}
+          aria-describedby={hint ? id + "-hint" : undefined}
+        />
+        <button
+          type="button"
+          aria-label={(visible ? "Ẩn " : "Hiện ") + secret}
+          aria-describedby={id + "-label"}
+          aria-controls={id}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => setVisible((shown) => !shown)}
+        >
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+      {hint && <small id={id + "-hint"}>{hint}</small>}
+    </div>
+  );
+}
 export function Empty({
   title = "Chưa có dữ liệu",
   text = "Dữ liệu sẽ xuất hiện tại đây khi có hoạt động.",
@@ -172,7 +210,7 @@ export function Brand({ light = false }) {
       </span>
       <div>
         Agri<span>Card</span>
-        <small>AN NHIÊN FARM</small>
+        <small>Hệ thống trang trại thông minh</small>
       </div>
     </div>
   );

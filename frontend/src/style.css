@@ -215,7 +215,8 @@ strong {
   display: block;
   margin: 18px 0;
 }
-.field > span {
+.field > span,
+.field > label {
   display: block;
   font-size: 12px;
   font-weight: 550;
@@ -274,11 +275,18 @@ textarea {
 .password input {
   padding-right: 46px;
 }
+.password input::-ms-reveal {
+  display: none;
+}
 .password button {
   position: absolute;
-  right: 8px;
-  top: 9px;
+  right: 1px;
+  inset-block: 1px;
+  width: 44px;
+  display: grid;
+  place-items: center;
   border: 0;
+  border-radius: 7px;
   background: none;
   color: #6c7b70;
   padding: 4px;
@@ -521,6 +529,11 @@ textarea {
   padding-bottom: 15px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 20px;
+}
+.employee-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .modal-actions {
   display: flex;
@@ -1221,6 +1234,22 @@ td small {
 .matrix th:first-child,
 .matrix td:first-child {
   text-align: left;
+}
+.matrix .monitor-only {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--dark);
+}
+.matrix .monitor-only[aria-pressed="true"] {
+  background: var(--sage);
+  border-color: var(--green);
+  color: var(--green);
 }
 .area-grid {
   display: grid;

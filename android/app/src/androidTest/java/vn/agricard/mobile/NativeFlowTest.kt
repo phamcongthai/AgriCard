@@ -9,7 +9,9 @@ import androidx.test.uiautomator.*
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import org.json.JSONObject
+import org.json.JSONArray
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Test
 import org.junit.Rule
 import org.junit.rules.TestWatcher
@@ -23,7 +25,9 @@ class NativeFlowTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val context = inst.targetContext
     private val device = UiDevice.getInstance(inst)
-    private val api = ApiClient("http://127.0.0.1:8181")
+    private val api = ApiClient(InstrumentationRegistry.getArguments().getString("fixtureServer") ?: "http://127.0.0.1:8181")
+    private val endpoint = context.dataDir.resolve("employee-server")
+    private val originalEndpoint = if (endpoint.exists()) endpoint.readBytes() else null
     private val timeout = 15000L
     @get:Rule val captureFailure = object : TestWatcher() {
         override fun failed(error: Throwable, description: Description) { screenshot("native-failed") }
@@ -55,7 +59,70 @@ class NativeFlowTest {
         device.waitForIdle()
     }
     private fun login(user: String, password: String) { field("Tên đăng nhập",user);field("Mật khẩu",password);hideKeyboard();button("Đăng nhập") }
-    private fun configure(url: String) { text("Máy chủ").click();device.wait(Until.findObject(By.desc("Địa chỉ máy chủ")),timeout)!!.text=url;device.findObject(By.res("android:id/button1"))!!.click() }
+    private fun openSensors(areaName: String) {
+        val label = "Xem cảm biến $areaName"
+        // The bottom card can first appear as a thin strip behind the navigation bar.
+        // Reveal the whole card before sending the tap.
+        inst.runOnMainSync {
+            val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+            val views = ArrayList<android.view.View>()
+            activity.window.decorView.findViewsWithText(views, label, android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            val card = views.single { it.contentDescription == label }
+            card.requestRectangleOnScreen(android.graphics.Rect(0, 0, card.width, card.height), true)
+        }
+        device.waitForIdle()
+        device.wait(Until.findObject(By.desc(label)), timeout)!!.click()
+        assertTrue("Could not open $areaName", visible("Cảm biến hiện tại"))
+        assertTrue(visible("Nhiệt độ"))
+        assertTrue(device.hasObject(By.text(areaName)))
+    }
+
+    private fun checkSensorAccess(username: String, password: String, group: JSONObject, grants: JSONArray) {
+        val employee = ApiClient(api.server)
+        employee.token = employee.call("/auth/login", JSONObject().put("username", username).put("password", password)).getString("token")
+        val areas = employee.call("/employee/overview").getJSONArray("areas")
+        assertEquals(3, areas.length())
+        for (i in 0 until areas.length()) {
+            val areaName = areas.getJSONObject(i).getString("name")
+            openSensors(areaName)
+            assertTrue(device.hasObject(By.text(java.util.regex.Pattern.compile("[0-9.,-]+ °C"))))
+            for (label in listOf("Độ ẩm không khí", "Độ ẩm đất", "Ánh sáng")) {
+                scroll(label)
+                assertTrue(visible(label))
+            }
+            if (i < areas.length() - 1) device.pressBack()
+        }
+        // Remove the open area from this temporary group, then refresh the same session.
+        val removed = areas.getJSONObject(2)
+        val retained = JSONArray()
+        for (i in 0 until grants.length()) {
+            val grant = grants.getJSONObject(i)
+            if (grant.getLong("areaId") != removed.getLong("id")) retained.put(grant)
+        }
+        api.call("/admin/groups", JSONObject(group.toString()).put("entries", retained))
+        // Polling may have already taken us back to the area list.
+        if (device.hasObject(By.text("Cảm biến hiện tại"))) button("Làm mới")
+        assertTrue(visible("Khu vực này không còn trong danh sách được cấp."))
+        assertFalse(device.hasObject(By.desc("Xem cảm biến " + removed.getString("name"))))
+        assertEquals(2, employee.call("/employee/overview").getJSONArray("areas").length())
+
+        val devices = areas.getJSONObject(0).getJSONArray("devices")
+        for (i in 0 until devices.length()) {
+            val deviceId = devices.getJSONObject(i).getLong("id")
+            val result = runCatching { employee.call("/kiosk/devices/$deviceId/command", JSONObject().put("action", "ON")) }
+            assertEquals(403, (result.exceptionOrNull() as? ApiFailure)?.status)
+        }
+    }
+    private fun launchAt(url: String) {
+        endpoint.writeText(url)
+        inst.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        assertTrue(visible("Chào ngày mới."))
+        assertTrue(visible("AgriCard"))
+        assertFalse(device.hasObject(By.text("Máy chủ")))
+    }
+    @After fun restoreEndpoint() {
+        if (originalEndpoint == null) endpoint.delete() else endpoint.writeBytes(originalEndpoint)
+    }
     private fun pickPhoto() {
         button("Chọn ảnh")
         // Repeated runs may get "(1)" suffixes; never click DocumentsUI's Preview action.
@@ -88,10 +155,10 @@ class NativeFlowTest {
         context.contentResolver.openOutputStream(uri)!!.use { out -> inst.context.assets.open("portrait.jpg").use { it.copyTo(out) } }
         context.contentResolver.update(uri,ContentValues().apply{put(MediaStore.Images.Media.IS_PENDING,0)},null,null)
         device.executeShellCommand("pm grant vn.agricard.mobile android.permission.ACCESS_LOCAL_NETWORK")
-        context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        assertTrue(visible("Chào ngày mới."));configure(api.server)
+        launchAt(api.server)
         login(username,"wrong-password");assertTrue(visible("Tài khoản hoặc mật khẩu không đúng."))
         login(username,password);assertTrue(visible("Bắt đầu hành trình xanh."))
+        assertFalse(device.hasObject(By.text("Máy chủ")))
         assertFalse(device.hasObject(By.clazz("android.webkit.WebView")))
         button("Yêu cầu cấp thẻ");device.pressBack();assertTrue(visible("Bắt đầu hành trình xanh."))
         fillRequest(cccd,true)
@@ -102,8 +169,18 @@ class NativeFlowTest {
         fillRequest(cccd,false)
         requests=api.callArray("/admin/requests")
         request=(0 until requests.length()).map{requests.getJSONObject(it)}.first{it.getString("username")==username && it.getString("status")=="PENDING"}
-        val issued=api.call("/admin/requests/${request.getLong("id")}/issue",JSONObject().put("groupId",1))
-        button("Làm mới");assertTrue(visible("Sẵn sàng cho ngày mới."));text("Thẻ của tôi").click()
+        val areas = api.callArray("/admin/areas")
+        val grants = JSONArray()
+        for (i in 0..2) {
+            val rights = if (i == 0) listOf("PUMP", "LIGHT") else listOf("VIEW")
+            for (right in rights) grants.put(JSONObject().put("areaId", areas.getJSONObject(i).getLong("id")).put("action", right))
+        }
+        val group = JSONObject().put("name", "Cap quyen cam bien $suffix").put("entries", grants)
+        group.put("id", api.call("/admin/groups", group).getLong("id"))
+        val issued=api.call("/admin/requests/${request.getLong("id")}/issue",JSONObject().put("groupId",group.getLong("id")))
+        button("Làm mới");assertTrue(visible("Sẵn sàng cho ngày mới."))
+        checkSensorAccess(username, password, group, grants)
+        text("Thẻ của tôi").click()
         assertTrue(visible(issued.getString("serial")));assertTrue(visible("Trần Minh Kotlin"))
         device.setOrientationLeft();scroll(issued.getString("serial"));assertTrue(visible(issued.getString("serial")))
         device.setOrientationNatural();assertTrue(visible(issued.getString("serial")))
@@ -118,7 +195,7 @@ class NativeFlowTest {
         field("Mật khẩu hiện tại",password);hideKeyboard();button("Lưu mật khẩu");assertTrue(visible("Đã đổi mật khẩu."))
         button("Đăng xuất");assertTrue(visible("Chào ngày mới."));login(username,password);assertTrue(visible("Tài khoản hoặc mật khẩu không đúng."))
         login(username,"KotlinNew@2026");assertTrue(visible("Sẵn sàng cho ngày mới."));openAccount();button("Đăng xuất")
-        configure("http://127.0.0.1:9");login(username,"KotlinNew@2026");assertTrue(visible("Không kết nối được máy chủ. Kiểm tra mạng và địa chỉ trong Máy chủ."));screenshot("13-kotlin-offline")
-        configure(api.server);screenshot("14-kotlin-login")
+        launchAt("http://127.0.0.1:9");login(username,"KotlinNew@2026");assertTrue(visible("Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại."));screenshot("13-kotlin-offline")
+        launchAt(api.server);screenshot("14-kotlin-login")
     }
 }

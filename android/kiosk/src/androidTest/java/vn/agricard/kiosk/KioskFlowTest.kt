@@ -2,6 +2,10 @@ package vn.agricard.kiosk
 
 import android.content.Intent
 import android.os.SystemClock
+import android.text.InputType
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
 import java.io.File
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -58,6 +62,42 @@ class KioskFlowTest {
         field("PIN thẻ", pin)
         tap("Xác thực")
         assertTrue(device.wait(Until.hasObject(By.text("Khu vực được cấp")), timeout))
+    }
+
+    @Test fun pinVisibilityIsIndependentAndPreservesInput() {
+        inst.runOnMainSync {
+            val parent = LinearLayout(inst.targetContext)
+            val ui = KioskUi(parent.context)
+            val input = ui.field(parent, "PIN hiện tại", numeric = true, password = true)
+            val other = ui.field(parent, "PIN mới", numeric = true, password = true)
+            input.setText("001234")
+            other.setText("005678")
+            input.setSelection(1, 4)
+
+            fun displayed(field: EditText) =
+                (field.transformationMethod?.getTransformation(field.text, field) ?: field.text).toString()
+            fun assertMasked(field: EditText) {
+                val text = displayed(field)
+                assertEquals(field.length(), text.length)
+                assertFalse("PIN digits must be masked on screen", text.any { it.isDigit() })
+            }
+            assertMasked(input)
+            assertMasked(other)
+            val matches = arrayListOf<View>()
+            parent.findViewsWithText(matches, "Hiện PIN hiện tại", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            val toggle = matches.single()
+            toggle.performClick()
+            assertEquals("001234", displayed(input))
+            assertEquals("Ẩn PIN hiện tại", toggle.contentDescription)
+            assertMasked(other)
+            assertEquals(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD, input.inputType)
+            assertEquals(1, input.selectionStart)
+            assertEquals(4, input.selectionEnd)
+            toggle.performClick()
+            assertMasked(input)
+            assertEquals("Hiện PIN hiện tại", toggle.contentDescription)
+            assertEquals("001234", input.text.toString())
+        }
     }
 
     @Test fun virtualCardWorkflow() {
@@ -156,7 +196,7 @@ class KioskFlowTest {
             val warned = device.wait(Until.hasObject(By.text("Phiên sẽ kết thúc sau 15 giây.")), 130_000)
             assertTrue("Expected idle warning. Visible: " + device.findObjects(By.clazz("android.widget.TextView"))
                 .take(12).joinToString { it.text.orEmpty() }, warned)
-            assertTrue(device.wait(Until.hasObject(By.text("Trang trại thông minh")), timeout))
+            assertTrue(device.wait(Until.hasObject(By.text("Hệ thống trang trại thông minh")), timeout))
             assertFalse(device.hasObject(By.text("Đổi PIN")))
         } finally {
             try {

@@ -9,7 +9,7 @@ try{
   const response=await page.goto((process.env.AGRI_BASE_URL || 'http://127.0.0.1:8180')+'/'+route);
   assert.equal(response.status(),200);
   await page.waitForLoadState('networkidle');
-  assert.equal(await page.title(),'AgriCard · Trang trại An Nhiên');
+  assert.equal(await page.title(),'AgriCard · Hệ thống trang trại thông minh');
   const text=await page.locator('body').innerText();
   assert(!/[\uFFFD]|[A-Za-z]\?[A-Za-z]|Ã|á»|áº/.test(text),'Corrupted Vietnamese on '+route);
   checks.push({route,status:'PASS',title:await page.title()});

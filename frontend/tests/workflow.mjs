@@ -73,9 +73,14 @@ try {
     .getByText("Mật khẩu xác nhận chưa khớp.", { exact: true })
     .waitFor();
   await repeat.fill(newPassword);
+  await repeat.locator("..").getByRole("button", { name: "Hiện mật khẩu", exact: true }).click();
+  assert.equal(await repeat.getAttribute("type"), "text");
+  assert.equal(await repeat.inputValue(), newPassword);
+  assert.equal(await phone.getByLabel("Mật khẩu mới", { exact: true }).getAttribute("type"), "password");
   await save.click();
   await phone.getByText("Đã đổi mật khẩu", { exact: true }).waitFor();
   assert.equal(await repeat.inputValue(), "");
+  assert.equal(await repeat.getAttribute("type"), "password");
   await phone.getByRole("button", { name: "Đăng xuất" }).click();
   await phone.getByLabel("Tên tài khoản").waitFor();
   await login(phone, "/employee", username, newPassword);

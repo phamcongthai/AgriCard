@@ -137,7 +137,7 @@ internal class Dashboard(private val activity: KioskActivity, private val ui: Ki
         val hero = ui.column()
         hero.background = ui.shape(ui.forest, 18)
         ui.pad(hero, 22, 20)
-        ui.add(hero, ui.heading(if (name == null) "Trang trại thông minh" else "Khu vực được cấp",
+        ui.add(hero, ui.heading(if (name == null) "Hệ thống trang trại thông minh" else "Khu vực được cấp",
             28, android.graphics.Color.WHITE), 6)
         ui.add(hero, ui.text(name ?: "Trang trại An nhiên", 15, ui.color(R.color.k_mist), true), 4)
         if (!loading) {
