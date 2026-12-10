@@ -1,3 +1,5 @@
+> ARCHIVED LOCAL/ORACLE FLOW: This document predates the NTAG215 cloud deployment. Follow README.md, Handofff.md and docs/CLOUD-DEPLOY.md for current security-branch steps.
+
 # Báo cáo triển khai bảo mật — AgriCard
 
 Ngày kiểm thử: 06/12/2026. Nhánh: `security-branch`; bản nền so sánh: `main` tại `889913d`. Phạm vi nghiệm thu là phần mềm, Oracle Simulator và thiết bị MQTT giả lập. Chưa nghiệm thu ESP32/NFC vật lý.

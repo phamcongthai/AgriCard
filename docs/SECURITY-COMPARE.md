@@ -1,3 +1,5 @@
+> ARCHIVED LOCAL/ORACLE FLOW: This document predates the NTAG215 cloud deployment. Follow README.md, Handofff.md and docs/CLOUD-DEPLOY.md for current security-branch steps.
+
 # So với main: mở code nào để giải thích?
 
 | Vấn đề | Main | Security branch — điểm mở code |

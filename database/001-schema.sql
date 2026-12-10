@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS app_users(id BIGSERIAL PRIMARY KEY, username VARCHAR(64) NOT NULL, password_hash TEXT NOT NULL, full_name TEXT NOT NULL, role VARCHAR(8) NOT NULL CHECK(role IN ('ADMIN','NV')), active BOOLEAN NOT NULL DEFAULT TRUE, group_id BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS app_users(id BIGSERIAL PRIMARY KEY, username VARCHAR(64) UNIQUE NOT NULL, password_hash TEXT NOT NULL, full_name TEXT NOT NULL, role VARCHAR(8) NOT NULL CHECK(role IN ('ADMIN','NV')), active BOOLEAN NOT NULL DEFAULT TRUE, group_id BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS areas(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL UNIQUE,description TEXT NOT NULL DEFAULT '',active BOOLEAN NOT NULL DEFAULT TRUE);
 CREATE TABLE IF NOT EXISTS permission_groups(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL UNIQUE,description TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS permission_entries(group_id BIGINT REFERENCES permission_groups ON DELETE CASCADE,area_id BIGINT REFERENCES areas,action VARCHAR(32) NOT NULL CHECK(action IN ('VIEW','PUMP','LIGHT','AUTO')),PRIMARY KEY(group_id,area_id,action));
@@ -12,11 +12,24 @@ CREATE TABLE IF NOT EXISTS sensor_readings(id BIGSERIAL PRIMARY KEY,sensor_id BI
 CREATE INDEX IF NOT EXISTS reading_sensor_time ON sensor_readings(sensor_id,measured_at DESC);
 CREATE TABLE IF NOT EXISTS action_logs(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES app_users,area_id BIGINT REFERENCES areas,device_id BIGINT REFERENCES devices,action TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '',status TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),completed_at TIMESTAMPTZ);
 CREATE INDEX IF NOT EXISTS log_area_time ON action_logs(area_id,created_at DESC);
--- Additive migration: legacy cards remain v1 until explicitly reset/reissued.
-ALTER TABLE cards ADD COLUMN IF NOT EXISTS crypto_version INTEGER NOT NULL DEFAULT 1;
-ALTER TABLE cards ADD COLUMN IF NOT EXISTS rsa_public_key TEXT;
-ALTER TABLE cards ADD COLUMN IF NOT EXISTS pending_pin_cipher TEXT;
-ALTER TABLE devices ADD COLUMN IF NOT EXISTS irrigation_ends_at TIMESTAMPTZ;
-ALTER TABLE app_users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
-CREATE UNIQUE INDEX IF NOT EXISTS app_users_current_username ON app_users(username) WHERE deleted_at IS NULL;
-ALTER TABLE app_users DROP CONSTRAINT IF EXISTS app_users_username_key;
+CREATE TABLE IF NOT EXISTS biometric_keys(user_id BIGINT PRIMARY KEY REFERENCES app_users,public_key TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS security_challenges(id TEXT PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES app_users,payload TEXT NOT NULL,intent_hash TEXT NOT NULL,session_hash TEXT NOT NULL,expires_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE IF NOT EXISTS command_nonces(id TEXT PRIMARY KEY,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS auth_key_cipher TEXT;
+-- NFC cards are passive NDEF tags. Legacy Java Card columns remain for old local data,
+-- but only rows with an NFC payload are accepted in the cloud deployment.
+ALTER TABLE card_requests ADD COLUMN IF NOT EXISTS pin_hash TEXT;
+ALTER TABLE card_requests ADD COLUMN IF NOT EXISTS cccd_cipher TEXT;
+ALTER TABLE card_requests ADD COLUMN IF NOT EXISTS cccd_hash TEXT;
+ALTER TABLE card_requests ADD COLUMN IF NOT EXISTS photo_cipher TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS pin_hash TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS photo_cipher TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS nfc_payload_cipher TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS nfc_token_hash TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS nfc_uid TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS pin_failures INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS nfc_written_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS cards_nfc_token_hash ON cards(nfc_token_hash) WHERE nfc_token_hash IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS mqtt_sequences(device_id BIGINT PRIMARY KEY REFERENCES devices,seq BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS device_heartbeats(device_id BIGINT PRIMARY KEY REFERENCES devices,last_seen TIMESTAMPTZ NOT NULL);

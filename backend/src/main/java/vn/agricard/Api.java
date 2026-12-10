@@ -24,9 +24,10 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api")
 public class Api implements ApplicationRunner {
   @org.springframework.beans.factory.annotation.Autowired MqttDevices mqtt;
+  @org.springframework.beans.factory.annotation.Autowired NfcPayload nfc;
+  @org.springframework.beans.factory.annotation.Value("${AGRI_PIN_PEPPER}") String pinPepper;
   final JdbcTemplate db;
   final Vault vault;
-  final CardGateway gateway;
   final TransactionTemplate tx;
   final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(11);
   final Map<String, Session> sessions = new ConcurrentHashMap<>();
@@ -54,10 +55,9 @@ public class Api implements ApplicationRunner {
     }
   }
 
-  public Api(JdbcTemplate d, Vault v, CardGateway g, PlatformTransactionManager tm) {
+  public Api(JdbcTemplate d, Vault v, PlatformTransactionManager tm) {
     db = d;
     vault = v;
-    gateway = g;
     tx = new TransactionTemplate(tm);
   }
 
@@ -178,6 +178,8 @@ public class Api implements ApplicationRunner {
 
   @Override
   public void run(ApplicationArguments args) {
+    if (pinPepper == null || !pinPepper.matches("[0-9a-fA-F]{64}"))
+      throw new IllegalArgumentException("AGRI_PIN_PEPPER must be 32 random bytes in hex");
     db.execute(
         "CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY,applied_at"
             + " TIMESTAMPTZ DEFAULT now())");
@@ -203,10 +205,13 @@ public class Api implements ApplicationRunner {
           "ALTER TABLE app_users ADD CONSTRAINT user_group_fk FOREIGN KEY(group_id) REFERENCES"
               + " permission_groups(id)");
     if (db.queryForObject("SELECT count(*) FROM app_users", Long.class) == 0) {
+      String adminPassword = System.getenv("AGRI_ADMIN_PASSWORD");
+      if (adminPassword == null || adminPassword.length() < 12)
+        throw new IllegalArgumentException("AGRI_ADMIN_PASSWORD must have at least 12 characters");
       db.update(
           "INSERT INTO app_users(username,password_hash,full_name,role) VALUES(?,?,?,'ADMIN')",
           "admin",
-          passwords.encode(System.getenv("AGRI_ADMIN_PASSWORD")),
+          passwords.encode(adminPassword),
           "Quản trị viên");
       // Demo employees/password hashes are SQL fixtures, not credentials embedded in runtime code.
     }
@@ -239,10 +244,6 @@ public class Api implements ApplicationRunner {
       db.update("INSERT INTO permission_entries VALUES(?,?,?)", g, b, "VIEW");
     }
     if (db.queryForObject("SELECT count(*) FROM sensor_readings", Long.class) == 0) sample();
-    db.update(
-        "UPDATE card_requests SET status='FAILED',note='Quá trình cấp thẻ bị gián đoạn. Vui lòng"
-            + " cấp lại.' WHERE status='PROVISIONING'");
-    db.update("UPDATE cards SET status='FAILED' WHERE status='PROVISIONING'");
     db.update(
         "UPDATE action_logs SET status='FAILED',detail=detail||' • Server khởi động"
             + " lại',completed_at=now() WHERE status='SENT'");
@@ -357,14 +358,27 @@ public class Api implements ApplicationRunner {
     Session z = session(r, "NV");
     var req =
         db.queryForList(
-            "SELECT id,full_name,dob,cccd,photo,status,note,created_at FROM card_requests WHERE"
+            "SELECT id,full_name,dob,cccd,cccd_cipher,photo,photo_cipher,status,note,created_at FROM card_requests WHERE"
                 + " user_id=? ORDER BY id DESC LIMIT 1",
             z.user);
     var cards =
         db.queryForList(
-            "SELECT id,serial,status,photo,issued_at,profile_ascii FROM cards WHERE user_id=? AND"
-                + " status<>'FAILED' ORDER BY id DESC",
+            "SELECT id,serial,status,photo,photo_cipher,issued_at FROM cards WHERE user_id=? AND"
+                + " nfc_payload_cipher IS NOT NULL AND status<>'FAILED' ORDER BY id DESC",
             z.user);
+    req.forEach(row -> {
+      if (row.get("cccd_cipher") != null)
+        row.put("cccd", vault.decrypt(row.get("cccd_cipher").toString()));
+      if (row.get("photo_cipher") != null)
+        row.put("photo", vault.decrypt(row.get("photo_cipher").toString()));
+      row.remove("cccd_cipher");
+      row.remove("photo_cipher");
+    });
+    cards.forEach(row -> {
+      if (row.get("photo_cipher") != null)
+        row.put("photo", vault.decrypt(row.get("photo_cipher").toString()));
+      row.remove("photo_cipher");
+    });
     return Map.of("requests", req, "cards", cards, "areas", areas(z));
   }
 
@@ -401,17 +415,17 @@ public class Api implements ApplicationRunner {
     need(
         db.queryForObject(
                 "SELECT count(*) FROM cards WHERE user_id=? AND status IN"
-                    + " ('ACTIVE','LOCKED','PIN_BLOCKED')",
+                    + " ('ACTIVE','LOCKED','PIN_BLOCKED','PENDING_WRITE')",
                 Long.class,
                 z.user)
             == 0,
         "Bạn đã có thẻ. Liên hệ admin để thu hồi/cấp lại.");
     need(
         db.queryForObject(
-                "SELECT count(*) FROM card_requests WHERE cccd=? AND user_id<>? AND status NOT IN"
+                "SELECT count(*) FROM card_requests WHERE cccd_hash=? AND user_id<>? AND status NOT IN"
                     + " ('REJECTED','REVISION')",
                 Long.class,
-                cccd,
+                DeviceEnvelope.mac(pinPepper, cccd),
                 z.user)
             == 0,
         "CCCD đã được sử dụng.");
@@ -421,15 +435,19 @@ public class Api implements ApplicationRunner {
           z.user);
       long n =
           db.queryForObject(
-              "INSERT INTO card_requests(user_id,full_name,dob,cccd,photo,pin_cipher)"
-                  + " VALUES(?,?,?,?,?,?) RETURNING id",
+              "INSERT INTO card_requests(user_id,full_name,dob,cccd,cccd_cipher,cccd_hash,photo,photo_cipher,pin_cipher,pin_hash)"
+                  + " VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id",
               Long.class,
               z.user,
               name,
               java.sql.Date.valueOf(dob),
-              cccd,
-              photo,
-              vault.encrypt(pin));
+              "********" + cccd.substring(8),
+              vault.encrypt(cccd),
+              DeviceEnvelope.mac(pinPepper, cccd),
+              "",
+              vault.encrypt(photo),
+              "",
+              passwords.encode(pin + pinPepper));
       db.update("UPDATE app_users SET full_name=? WHERE id=?", name, z.user);
       return Map.of("id", n);
     });
@@ -555,10 +573,19 @@ public class Api implements ApplicationRunner {
   @GetMapping("/admin/requests")
   Object requests(HttpServletRequest r) {
     session(r, "ADMIN");
-    return db.queryForList(
+    var rows = db.queryForList(
         "SELECT"
-            + " r.id,r.user_id,r.full_name,r.dob,r.cccd,r.photo,r.status,r.note,r.created_at,u.username"
+            + " r.id,r.user_id,r.full_name,r.dob,r.cccd,r.cccd_cipher,r.photo,r.photo_cipher,r.status,r.note,r.created_at,u.username"
             + " FROM card_requests r JOIN app_users u ON u.id=r.user_id ORDER BY r.id DESC");
+    rows.forEach(row -> {
+      if (row.get("cccd_cipher") != null)
+        row.put("cccd", vault.decrypt(row.get("cccd_cipher").toString()));
+      if (row.get("photo_cipher") != null)
+        row.put("photo", vault.decrypt(row.get("photo_cipher").toString()));
+      row.remove("cccd_cipher");
+      row.remove("photo_cipher");
+    });
+    return rows;
   }
 
   @PostMapping("/admin/requests/{rid}/review")
@@ -583,206 +610,125 @@ public class Api implements ApplicationRunner {
   @PostMapping("/admin/requests/{rid}/issue")
   synchronized Object issue(
       HttpServletRequest r, @PathVariable long rid, @RequestBody Map<String, Object> b) {
-    Session z = session(r, "ADMIN");
+    Session admin = session(r, "ADMIN");
     long group = id(b, "groupId");
     one("SELECT id FROM permission_groups WHERE id=?", group);
     var req = one("SELECT * FROM card_requests WHERE id=?", rid);
-    need(
-        List.of("PENDING", "FAILED").contains(req.get("status")),
-        "Yêu cầu không thể cấp thẻ ở trạng thái này.");
+    need(List.of("PENDING", "FAILED").contains(req.get("status")), "Yeu cau da duoc xu ly.");
+    need(req.get("pin_hash") != null, "Ho so cu can nop lai de tao PIN an toan.");
     long user = num(req.get("user_id"));
-    need(
-        db.queryForObject(
-                "SELECT count(*) FROM cards WHERE user_id=? AND status IN"
-                    + " ('ACTIVE','LOCKED','PIN_BLOCKED')",
-                Long.class,
-                user)
-            == 0,
-        "Nhân viên đã có thẻ. Thu hồi thẻ cũ trước.");
+    need(db.queryForObject(
+        "SELECT count(*) FROM cards WHERE user_id=? AND status IN"
+            + " ('ACTIVE','LOCKED','PIN_BLOCKED','PENDING_WRITE')", Long.class, user) == 0,
+        "Nhan vien da co the. Thu hoi the cu truoc.");
     String serial = "AG-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-    String aid =
-        "F041475249" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
-    String profile =
-        Normalizer.normalize(
-                serial
-                    + "|"
-                    + user
-                    + "|"
-                    + req.get("full_name")
-                    + "|"
-                    + req.get("dob")
-                    + "|"
-                    + req.get("cccd"),
-                Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "")
-            .replace('Đ', 'D')
-            .replace('đ', 'd')
-            .replaceAll("[^\\x20-\\x7E]", "");
-    need(profile.getBytes(StandardCharsets.US_ASCII).length <= 512, "Hồ sơ thẻ quá dài.");
-    long card =
-        tx.execute(t -> {
-          db.update(
-              "UPDATE card_requests SET status='PROVISIONING',reviewer_id=?,updated_at=now()"
-                  + " WHERE id=?",
-              z.user,
-              rid);
-          return db.queryForObject(
-              "INSERT INTO"
-                  + " cards(user_id,request_id,serial,aid,status,profile_ascii,photo,pin_cipher)"
-                  + " VALUES(?,?,?,?,'PROVISIONING',?,?,?) RETURNING id",
-              Long.class,
-              user,
-              rid,
-              serial,
-              aid,
-              profile,
-              req.get("photo"),
-              req.get("pin_cipher"));
-        });
-    try {
-      String photo = req.get("photo").toString();
-      byte[] authBytes = new byte[16];
-      new java.security.SecureRandom().nextBytes(authBytes);
-      String authKey = HexFormat.of().formatHex(authBytes);
-      db.update("UPDATE cards SET auth_key_cipher=? WHERE id=?", vault.encrypt(authKey), card);
-      String image =
-          HexFormat.of()
-              .formatHex(Base64.getDecoder().decode(photo.substring(photo.indexOf(',') + 1)));
-      gateway.call(
-          "PROVISION",
-          aid,
-          vault.decrypt(req.get("pin_cipher").toString()),
-          HexFormat.of().formatHex(profile.getBytes(StandardCharsets.US_ASCII)),
-          image,
-          authKey);
-      tx.executeWithoutResult(t -> {
-        db.update("UPDATE cards SET status='ACTIVE' WHERE id=?", card);
-        db.update(
-            "UPDATE card_requests SET status='ISSUED',note='',updated_at=now() WHERE id=?", rid);
-        db.update("UPDATE app_users SET group_id=? WHERE id=?", group, user);
-        log(z.user, null, null, "CARD_ISSUE", serial, "SUCCESS");
-      });
-      return Map.of("serial", serial, "id", card);
-    } catch (Exception e) {
-      db.update("UPDATE cards SET status='FAILED' WHERE id=?", card);
-      db.update(
-          "UPDATE card_requests SET status='FAILED',note='Ghi thẻ chưa hoàn tất. Admin có thể thử"
-              + " lại.',updated_at=now() WHERE id=?",
-          rid);
-      log(z.user, null, null, "CARD_ISSUE", serial, "FAILED");
-      throw e;
-    }
+    String token = NfcPayload.randomToken();
+    String record = nfc.encode(serial, user, req.get("full_name").toString(),
+        req.get("dob").toString(), vault.decrypt(req.get("cccd_cipher").toString()), token);
+    long card = tx.execute(t -> {
+      db.update("UPDATE card_requests SET status='PROVISIONING',reviewer_id=?,updated_at=now()"
+          + " WHERE id=?", admin.user, rid);
+      long result = db.queryForObject(
+          "INSERT INTO cards(user_id,request_id,serial,aid,status,profile_ascii,photo,"
+              + "photo_cipher,pin_cipher,pin_hash,nfc_payload_cipher,nfc_token_hash)"
+              + " VALUES(?,?,?,?,'PENDING_WRITE',?,?,?, '',?,?,?) RETURNING id",
+          Long.class, user, rid, serial, "NFC-" + serial, "",
+          "", req.get("photo_cipher"), req.get("pin_hash"), vault.encrypt(record),
+          NfcPayload.hash(token));
+      db.update("UPDATE app_users SET group_id=? WHERE id=?", group, user);
+      log(admin.user, null, null, "CARD_PREPARE", serial, "SUCCESS");
+      return result;
+    });
+    return Map.of("id", card, "serial", serial, "status", "PENDING_WRITE");
   }
 
   @GetMapping("/admin/cards")
   Object cards(HttpServletRequest r) {
     session(r, "ADMIN");
-    return db.queryForList(
-        "SELECT"
-            + " c.id,c.user_id,c.serial,c.aid,c.status,c.photo,c.profile_ascii,c.issued_at,u.full_name"
-            + " FROM cards c JOIN app_users u ON u.id=c.user_id ORDER BY c.id DESC");
+    var rows = db.queryForList(
+        "SELECT c.id,c.user_id,c.serial,c.status,c.photo,c.photo_cipher,c.issued_at,c.nfc_uid,"
+            + " c.nfc_written_at,u.full_name FROM cards c JOIN app_users u ON u.id=c.user_id"
+            + " WHERE c.nfc_payload_cipher IS NOT NULL ORDER BY c.id DESC");
+    rows.forEach(row -> {
+      if (row.get("photo_cipher") != null)
+        row.put("photo", vault.decrypt(row.get("photo_cipher").toString()));
+      row.remove("photo_cipher");
+    });
+    return rows;
   }
 
   @PostMapping("/admin/cards/{cid}/status")
   Object cardStatus(
       HttpServletRequest r, @PathVariable long cid, @RequestBody Map<String, Object> b) {
-    Session z = session(r, "ADMIN");
+    Session admin = session(r, "ADMIN");
     String status = s(b, "status");
-    need(List.of("ACTIVE", "LOCKED", "REVOKED").contains(status), "Trạng thái không hợp lệ.");
-    var c = one("SELECT * FROM cards WHERE id=?", cid);
-    need(
-        !c.get("status").equals("PIN_BLOCKED") || status.equals("REVOKED"),
-        "PIN đã khóa: cần thu hồi và cấp lại thẻ.");
-    need(
-        List.of("ACTIVE", "LOCKED", "PIN_BLOCKED").contains(c.get("status")),
-        "Thẻ đã thu hồi hoặc cấp lỗi.");
+    need(List.of("ACTIVE", "LOCKED", "REVOKED").contains(status), "Invalid card status.");
+    var c = one("SELECT status,serial,nfc_payload_cipher FROM cards WHERE id=?", cid);
+    need(c.get("nfc_payload_cipher") != null, "This is not an NFC card.");
+    need(!c.get("status").equals("PIN_BLOCKED") || status.equals("REVOKED"),
+        "Blocked PIN requires revoking and reissuing the card.");
+    need(List.of("ACTIVE", "LOCKED", "PIN_BLOCKED").contains(c.get("status")),
+        "Card has not been written or is already revoked.");
     db.update("UPDATE cards SET status=? WHERE id=?", status, cid);
     sessions.entrySet().removeIf(e -> e.getValue().card == cid);
-    log(z.user, null, null, "CARD_" + status, c.get("serial").toString(), "SUCCESS");
+    log(admin.user, null, null, "CARD_" + status, c.get("serial").toString(), "SUCCESS");
     return Map.of("ok", true);
   }
 
   @PostMapping("/admin/cards/{cid}/read")
   Object readCard(HttpServletRequest r, @PathVariable long cid) {
     session(r, "ADMIN");
-    var c = one("SELECT * FROM cards WHERE id=?", cid);
-    need(c.get("status").equals("ACTIVE"), "Chỉ đọc thẻ đang hoạt động.");
-    String[] result =
-        gateway.call(
-            "READ", c.get("aid").toString(), vault.decrypt(c.get("pin_cipher").toString()), "", "");
-    return Map.of(
-        "profile",
-        new String(HexFormat.of().parseHex(result[1]), StandardCharsets.US_ASCII),
-        "photo",
-        "data:image/jpeg;base64,"
-            + Base64.getEncoder().encodeToString(HexFormat.of().parseHex(result[2])),
-        "source",
-        "Oracle Java Card Simulator · APDU");
+    throw new Fault(409, "Tap the physical NFC card on the Android issuer to inspect it.");
   }
 
   @GetMapping("/kiosk/cards")
   Object kioskCards() {
-    return db.queryForList(
-        "SELECT c.id,c.serial,u.full_name FROM cards c JOIN app_users u ON u.id=c.user_id WHERE"
-            + " c.status='ACTIVE' AND u.active ORDER BY c.id");
+    // A physical tap is mandatory; never offer a virtual card selector.
+    return List.of();
   }
 
   @PostMapping("/kiosk/login")
-  Object kioskLogin(@RequestBody Map<String, Object> b) {
-    long card = id(b, "cardId");
-    String pin = pin(b, "pin");
-    var c =
-        one(
-            "SELECT c.*,u.active,u.full_name FROM cards c JOIN app_users u ON u.id=c.user_id WHERE"
-                + " c.id=?",
-            card);
-    need(
-        c.get("status").equals("ACTIVE") && Boolean.TRUE.equals(c.get("active")),
-        "Thẻ hoặc tài khoản không hoạt động.");
-    String[] result;
-    try {
-      if (c.get("auth_key_cipher") == null)
-        throw new Fault(
-            409,
-            "Thẻ cũ chưa có khóa mật mã. Admin cần thu hồi và cấp thẻ mới trên nhánh bảo mật.");
-      byte[] challenge = new byte[32];
-      new java.security.SecureRandom().nextBytes(challenge);
-      result =
-          gateway.call(
-              "PROVE", c.get("aid").toString(), pin, HexFormat.of().formatHex(challenge), "");
-      if (!CardProof.verify(
-          vault.decrypt(c.get("auth_key_cipher").toString()), challenge, result[2]))
-        throw new Fault(403, "Thẻ không chứng minh được khóa mật mã hợp lệ.");
-    } catch (Fault e) {
-      log(
-          num(c.get("user_id")),
-          null,
-          null,
-          "CARD_AUTH_FAILED",
-          e.status == 423 ? "PIN khóa" : "Xác thực không thành công",
-          "REJECTED");
-      if (e.status == 423) {
+  synchronized Object kioskLogin(@RequestBody Map<String, Object> b) {
+    String record = text(b, "record", 450);
+    String enteredPin = pin(b, "pin");
+    var claim = nfc.decode(record);
+    String serial = Objects.toString(claim.get("s"), "");
+    String tokenValue = Objects.toString(claim.get("t"), "");
+    var c = one("SELECT c.*,u.active,u.full_name FROM cards c"
+        + " JOIN app_users u ON u.id=c.user_id WHERE c.serial=?"
+        + " AND c.nfc_payload_cipher IS NOT NULL", serial);
+    long card = num(c.get("id"));
+    need(c.get("status").equals("ACTIVE") && Boolean.TRUE.equals(c.get("active")),
+        "Card or employee is inactive.");
+    need(num(claim.get("u")) == num(c.get("user_id"))
+        && java.security.MessageDigest.isEqual(
+            NfcPayload.hash(tokenValue).getBytes(StandardCharsets.US_ASCII),
+            c.get("nfc_token_hash").toString().getBytes(StandardCharsets.US_ASCII))
+        && java.security.MessageDigest.isEqual(
+            record.getBytes(StandardCharsets.US_ASCII),
+            vault.decrypt(c.get("nfc_payload_cipher").toString())
+                .getBytes(StandardCharsets.US_ASCII)),
+        "NFC card data does not match the issued card.");
+    if (!passwords.matches(enteredPin + pinPepper, Objects.toString(c.get("pin_hash"), ""))) {
+      int failures = db.queryForObject(
+          "UPDATE cards SET pin_failures=pin_failures+1 WHERE id=? RETURNING pin_failures",
+          Integer.class, card);
+      if (failures >= 3) {
         db.update("UPDATE cards SET status='PIN_BLOCKED' WHERE id=?", card);
-        sessions.entrySet().removeIf(x -> x.getValue().card == card);
+        sessions.entrySet().removeIf(e -> e.getValue().card == card);
       }
-      throw e;
+      log(num(c.get("user_id")), null, null, "CARD_AUTH_FAILED", serial, "REJECTED");
+      throw new Fault(failures >= 3 ? 423 : 401,
+          failures >= 3 ? "PIN blocked. Contact admin." : "Wrong PIN. Remaining: " + (3 - failures));
     }
-    String profile = new String(HexFormat.of().parseHex(result[1]), StandardCharsets.US_ASCII);
-    need(profile.equals(c.get("profile_ascii")), "Danh tính trên thẻ không khớp hồ sơ.");
+    db.update("UPDATE cards SET pin_failures=0 WHERE id=?", card);
     long uid = num(c.get("user_id"));
     Session z = new Session(uid, card, "KIOSK");
-    log(uid, null, null, "CARD_LOGIN", c.get("serial").toString(), "SUCCESS");
-    return Map.of(
-        "token",
-        token(z),
-        "name",
-        c.get("full_name"),
-        "photo",
-        c.get("photo"),
-        "serial",
-        c.get("serial"),
-        "expiresAt",
-        z.last + 135000);
+    log(uid, null, null, "CARD_LOGIN", serial, "SUCCESS");
+    return Map.of("token", token(z), "name", c.get("full_name"),
+        "photo", c.get("photo_cipher") == null ? c.get("photo")
+            : vault.decrypt(c.get("photo_cipher").toString()),
+        "serial", serial, "expiresAt", z.last + 135000);
   }
 
   @GetMapping("/kiosk/areas")
@@ -798,36 +744,27 @@ public class Api implements ApplicationRunner {
   }
 
   @PostMapping("/kiosk/pin")
-  Object changePin(HttpServletRequest r, @RequestBody Map<String, Object> b) {
+  synchronized Object changePin(HttpServletRequest r, @RequestBody Map<String, Object> b) {
     Session z = session(r, "KIOSK");
     String old = pin(b, "oldPin"), fresh = pin(b, "newPin");
-    need(!old.equals(fresh), "PIN mới phải khác PIN hiện tại.");
-    var c = one("SELECT aid FROM cards WHERE id=?", z.card);
-    try {
-      gateway.call(
-          "CHANGE",
-          c.get("aid").toString(),
-          old,
-          HexFormat.of().formatHex(fresh.getBytes(StandardCharsets.US_ASCII)),
-          "");
-    } catch (Fault e) {
-      if (e.status == 423) {
+    need(!old.equals(fresh), "New PIN must differ from the current PIN.");
+    var c = one("SELECT pin_hash,request_id FROM cards WHERE id=?", z.card);
+    if (!passwords.matches(old + pinPepper, Objects.toString(c.get("pin_hash"), ""))) {
+      int failures = db.queryForObject(
+          "UPDATE cards SET pin_failures=pin_failures+1 WHERE id=? RETURNING pin_failures",
+          Integer.class, z.card);
+      if (failures >= 3) {
         db.update("UPDATE cards SET status='PIN_BLOCKED' WHERE id=?", z.card);
-        sessions.entrySet().removeIf(entry -> entry.getValue().card == z.card);
+        sessions.entrySet().removeIf(e -> e.getValue().card == z.card);
       }
-      log(z.user, null, null, "PIN_CHANGE_FAILED", "Không xác thực được PIN hiện tại", "REJECTED");
-      throw e;
+      throw new Fault(failures >= 3 ? 423 : 401, "Current PIN is incorrect.");
     }
-    String encrypted = vault.encrypt(fresh);
+    String hash = passwords.encode(fresh + pinPepper);
     tx.executeWithoutResult(t -> {
-      db.update("UPDATE cards SET pin_cipher=? WHERE id=?", encrypted, z.card);
-      db.update(
-          "UPDATE card_requests SET pin_cipher=? WHERE id=(SELECT request_id FROM cards WHERE"
-              + " id=?)",
-          encrypted,
-          z.card);
+      db.update("UPDATE cards SET pin_hash=?,pin_failures=0 WHERE id=?", hash, z.card);
+      db.update("UPDATE card_requests SET pin_hash=? WHERE id=?", hash, c.get("request_id"));
     });
-    log(z.user, null, null, "PIN_CHANGE", "Đổi PIN thành công", "SUCCESS");
+    log(z.user, null, null, "PIN_CHANGE", "PIN changed", "SUCCESS");
     z.last = System.currentTimeMillis();
     return Map.of("ok", true);
   }
@@ -1003,7 +940,7 @@ public class Api implements ApplicationRunner {
 
   @Scheduled(fixedDelay = 10000)
   public void sample() {
-    if (System.getenv("AGRI_MQTT_URI") != null) return;
+    if (!Objects.toString(System.getenv("AGRI_MQTT_URI"), "").isBlank()) return;
     for (var sensor : db.queryForList("SELECT * FROM sensors")) {
       String type = sensor.get("type").toString();
       double base =
@@ -1033,9 +970,9 @@ public class Api implements ApplicationRunner {
         "database",
         db.queryForObject("SELECT version()", String.class).split(" on ")[0],
         "mode",
-        System.getenv("AGRI_MQTT_URI") == null
+        Objects.toString(System.getenv("AGRI_MQTT_URI"), "").isBlank()
             ? "VIEW_ONLY_NO_MQTT"
-            : "SECURITY_MQTT_VIRTUAL_DEVICES",
+            : "MQTT_CONNECTED_MODE",
         "farm",
         "Nông trại An Nhiên");
   }

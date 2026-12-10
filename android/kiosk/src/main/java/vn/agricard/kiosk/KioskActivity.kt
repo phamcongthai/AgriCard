@@ -6,6 +6,8 @@ import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.nfc.NfcAdapter
+import android.nfc.Tag
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -46,6 +48,17 @@ class KioskActivity : Activity() {
     private var deviceId: Long? = null
     private val device get() = area?.getJSONArray("devices")?.rows()?.find { it.getLong("id") == deviceId }
     private var card: JSONObject? = null
+    private val nfc by lazy { NfcAdapter.getDefaultAdapter(this) }
+    private val reader = NfcAdapter.ReaderCallback { tag: Tag ->
+        val result = runCatching { NfcRecords.read(tag) }
+        main.post {
+            if (!active || page != Page.CARDS || name != null) return@post
+            result.onSuccess {
+                card = JSONObject().put("record", it)
+                go(Page.VERIFY)
+            }.onFailure { screen.message(it.message ?: "Cannot read the NFC card.", true) }
+        }
+    }
     private val trail = mutableListOf(Page.AREAS)
     private val page get() = trail.last()
     private var generation = 0
@@ -63,17 +76,14 @@ class KioskActivity : Activity() {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ui = KioskUi(this)
-        val deployedServer = dataDir.resolve("kiosk-server")
-        val server = if (deployedServer.isFile) deployedServer.readText().trim()
-            else getPreferences(0).getString("server", null)
-        api = ApiClient(server?.takeIf { it.isNotBlank() } ?: "http://10.0.2.2:8180")
+        val server = getSharedPreferences("agricard", 0).getString("server", null)
+        api = ApiClient(server?.takeIf { it.isNotBlank() } ?: BuildConfig.API_BASE_URL)
         screen = Dashboard(this, ui)
         enter()
         if (!networkAllowed()) requestNetwork()
     }
 
-    private fun networkAllowed() = Build.VERSION.SDK_INT < 37 ||
-        checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+    private fun networkAllowed() = true
 
     private fun requestNetwork() {
         if (Build.VERSION.SDK_INT >= 37) requestPermissions(arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK), 1)
@@ -86,6 +96,16 @@ class KioskActivity : Activity() {
             refresh()
             if (page in listOf(Page.CARDS, Page.HISTORY, Page.LOGS) && !listLoaded) loadList()
         } else screen.message("Cho phép AgriCard Kiosk truy cập mạng nội bộ để kết nối máy chủ.", true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        nfc?.enableReaderMode(this, reader, NfcAdapter.FLAG_READER_NFC_A, null)
+    }
+
+    override fun onPause() {
+        nfc?.disableReaderMode(this)
+        super.onPause()
     }
 
     override fun onStart() {
@@ -307,12 +327,11 @@ class KioskActivity : Activity() {
         }
         screen.enter(page, name != null, returning)
         paint()
-        if (page in listOf(Page.CARDS, Page.HISTORY, Page.LOGS)) loadList()
+        if (page in listOf(Page.HISTORY, Page.LOGS)) loadList()
     }
 
     private fun loadList() {
         val path = when (page) {
-            Page.CARDS -> "/kiosk/cards"
             Page.HISTORY -> (if (name == null) "/public/readings/" else "/kiosk/readings/") + areaId
             Page.LOGS -> "/kiosk/logs/$areaId"
             else -> return
@@ -337,29 +356,18 @@ class KioskActivity : Activity() {
 
     private fun listPage(p: LinearLayout) {
         val title = when (page) {
-            Page.CARDS -> "Chọn thẻ ảo"
-            Page.LOGS -> "Lịch sử thao tác"
-            else -> "Lịch sử cảm biến"
+            Page.CARDS -> "Scan NFC card"
+            Page.LOGS -> "Action history"
+            else -> "Sensor history"
         }
-        screen.title(p, title, if (page == Page.CARDS) "Chọn thẻ để xác thực bằng PIN."
+        screen.title(p, title, if (page == Page.CARDS) "Tap the physical card, then enter PIN."
             else area?.optString("name").orEmpty())
+        if (page == Page.CARDS) {
+            ui.add(p, ui.text("Tap an NTAG215 card on the back of this phone."))
+            return
+        }
         if (listLoaded) {
             when (page) {
-                Page.CARDS -> {
-                    if (listRows.isEmpty()) ui.add(p, ui.text("Chưa có thẻ hoạt động."))
-                    for (option in listRows) {
-                        val row = ui.row()
-                        ui.clickable(row, ui.surface, 12, ui.border) { card = option; go(Page.VERIFY) }
-                        ui.pad(row, 16, 12)
-                        row.addView(ui.icon(R.drawable.k_card, ui.primary))
-                        val labels = ui.column()
-                        ui.add(labels, ui.text(option.getString("full_name"), 17, ui.ink, true))
-                        ui.add(labels, ui.text(option.getString("serial"), 14, ui.muted))
-                        ui.grow(row, labels, 14, 8)
-                        row.addView(ui.icon(R.drawable.k_next, ui.muted, 18))
-                        ui.add(p, row, 8)
-                    }
-                }
                 Page.HISTORY -> HistoryPages(ui).readings(p, listRows, metric, limit,
                     { metric = it; limit = 25; paint() }, ::more)
                 Page.LOGS -> HistoryPages(ui).logs(p, listRows, limit, ::more)
@@ -379,7 +387,11 @@ class KioskActivity : Activity() {
         areaId = id
         go(Page.AREA)
     }
-    internal fun connect() = go(Page.CARDS)
+    internal fun connect() {
+        if (nfc == null || nfc?.isEnabled != true) {
+            screen.message("Please enable NFC on this Android phone.", true)
+        } else go(Page.CARDS)
+    }
     internal fun changePin() { if (name != null) go(Page.PIN) }
     internal fun history() { metric = "SOIL"; go(Page.HISTORY) }
     internal fun logs() { if (name != null) go(Page.LOGS) }
@@ -395,7 +407,7 @@ class KioskActivity : Activity() {
         }
 
     private fun verifyPage(fields: LinearLayout, card: JSONObject) {
-        screen.title(fields, "Xác thực thẻ", card.getString("full_name") + " · " + card.getString("serial"))
+        screen.title(fields, "NFC card authentication", "Card scanned. Enter the employee PIN.")
         val pin = pinField(fields, "PIN thẻ")
         screen.primary("Xác thực") {
             val value = pin.text.toString()
@@ -404,7 +416,7 @@ class KioskActivity : Activity() {
                 return@primary
             }
             val client = ApiClient(api.server)
-            val payload = JSONObject().put("cardId", card.getLong("id")).put("pin", value)
+            val payload = JSONObject().put("record", card.getString("record")).put("pin", value)
             action({
                 val result = client.call("/kiosk/login", payload)
                 client.token = result.getString("token")

@@ -1,3 +1,5 @@
+> ARCHIVED LOCAL/ORACLE FLOW: This document predates the NTAG215 cloud deployment. Follow README.md, Handofff.md and docs/CLOUD-DEPLOY.md for current security-branch steps.
+
 # STRIDE — phạm vi phase bảo mật AgriCard
 
 Tài sản: tài khoản/phiên, PIN và khóa thẻ, khóa Keystore, quyền area, lệnh thiết bị, telemetry, CCCD/ảnh, nhật ký. Ranh giới tin cậy: Android/web → HTTPS gateway → backend/DB → MQTT broker → firmware; backend → bridge → Oracle Simulator. Điện thoại, mạng, APK và payload đầu vào đều không được coi là đáng tin chỉ vì có giao diện hợp lệ.

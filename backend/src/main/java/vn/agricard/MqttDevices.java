@@ -27,31 +27,42 @@ public class MqttDevices implements MqttCallbackExtended {
   @PostConstruct
   public void start() throws Exception {
     String uri = System.getenv("AGRI_MQTT_URI");
-    if (uri == null) return; // Viewing/provisioning works, commands fail closed below.
-    var config = json.readTree(Files.readString(Path.of(System.getenv("AGRI_DEVICE_CONFIG"))));
+    if (uri == null || uri.isBlank()) return; // Viewing/provisioning works; commands fail closed.
+    if (!uri.startsWith("ssl://")) throw new IllegalArgumentException("MQTT requires TLS");
+    String configJson = System.getenv("AGRI_DEVICE_CONFIG_JSON");
+    var config = json.readTree(configJson != null && !configJson.isBlank() ? configJson
+        : Files.readString(Path.of(System.getenv("AGRI_DEVICE_CONFIG"))));
     config.fields().forEachRemaining(e -> keys.put(e.getKey(), e.getValue().get("key").asText()));
-    KeyStore store = KeyStore.getInstance("PKCS12");
-    char[] password = System.getenv("AGRI_TLS_PASSWORD").toCharArray();
-    try (var in = Files.newInputStream(Path.of(System.getenv("AGRI_MQTT_P12")))) {
-      store.load(in, password);
-    }
-    var km = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-    km.init(store, password);
-    KeyStore trust = KeyStore.getInstance("PKCS12");
-    trust.load(null, null);
-    try (var in = Files.newInputStream(Path.of(System.getenv("AGRI_MQTT_CA")))) {
-      trust.setCertificateEntry(
-          "agricard-ca",
-          java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(in));
-    }
-    var tm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-    tm.init(trust);
-    SSLContext tls = SSLContext.getInstance("TLSv1.3");
-    tls.init(km.getKeyManagers(), tm.getTrustManagers(), null);
     client = new MqttClient(uri, "agricard-backend", new MemoryPersistence());
     client.setCallback(this);
     var options = new MqttConnectOptions();
-    options.setSocketFactory(tls.getSocketFactory());
+    if (System.getenv("AGRI_MQTT_P12") != null) {
+      KeyStore store = KeyStore.getInstance("PKCS12");
+      char[] password = System.getenv("AGRI_TLS_PASSWORD").toCharArray();
+      try (var in = Files.newInputStream(Path.of(System.getenv("AGRI_MQTT_P12")))) {
+        store.load(in, password);
+      }
+      var km = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+      km.init(store, password);
+      KeyStore trust = KeyStore.getInstance("PKCS12");
+      trust.load(null, null);
+      try (var in = Files.newInputStream(Path.of(System.getenv("AGRI_MQTT_CA")))) {
+        trust.setCertificateEntry("agricard-ca",
+            java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(in));
+      }
+      var tm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+      tm.init(trust);
+      SSLContext tls = SSLContext.getInstance("TLS");
+      tls.init(km.getKeyManagers(), tm.getTrustManagers(), null);
+      options.setSocketFactory(tls.getSocketFactory());
+    } else {
+      String username = System.getenv("AGRI_MQTT_USERNAME");
+      String password = System.getenv("AGRI_MQTT_PASSWORD");
+      if (username == null || password == null)
+        throw new IllegalArgumentException("Cloud MQTT credentials are required");
+      options.setUserName(username);
+      options.setPassword(password.toCharArray());
+    }
     options.setHttpsHostnameVerificationEnabled(true);
     options.setAutomaticReconnect(true);
     client.connect(options);

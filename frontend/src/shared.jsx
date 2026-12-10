@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Eye, EyeOff, Leaf, Sprout, X } from "lucide-react";
 export const labels = {
+  PENDING_WRITE: "Chờ ghi thẻ NFC",
   PENDING: "Chờ duyệt",
   REVISION: "Cần bổ sung",
   REJECTED: "Từ chối",
@@ -33,7 +34,6 @@ export const actionLabels = {
   CARD_ISSUE: "Cấp thẻ",
   CARD_LOGIN: "Xác thực thẻ",
   CARD_AUTH_FAILED: "Xác thực thất bại",
-  CARD_RSA_VERIFY: "Kiểm tra chữ ký RSA",
   CARD_REVOKED: "Thu hồi thẻ",
   CARD_LOCKED: "Khóa thẻ",
   CARD_ACTIVE: "Mở khóa thẻ",
@@ -55,13 +55,7 @@ export const fmt = (d) =>
         month: "2-digit",
       })
     : "—";
-export const routes = location.pathname.startsWith("/admin")
-  ? "admin"
-  : location.pathname.startsWith("/employee")
-    ? "employee"
-    : location.pathname.startsWith("/kiosk")
-      ? "kiosk"
-      : "landing";
+export const routes = "admin";
 // Tokens stay in memory. Reloading/closing a tab requires a new login.
 localStorage.removeItem("agri-" + routes);
 sessionStorage.removeItem("agri-" + routes);
@@ -70,7 +64,8 @@ export async function api(path, method = "GET", body) {
   if (method === "POST" && path.endsWith("/command") && body) {
     body = { ...body, requestId: crypto.randomUUID() };
   }
-  const res = await fetch("/api" + path, {
+  const origin = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+  const res = await fetch(origin + "/api" + path, {
     method,
     headers: {
       "Content-Type": "application/json",

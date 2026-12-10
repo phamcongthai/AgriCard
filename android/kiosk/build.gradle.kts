@@ -1,12 +1,5 @@
-import java.util.Properties
-
 plugins { id("com.android.application") }
-
-val localProps = Properties().apply {
-    val f = rootProject.file("local.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
-fun mqttProp(key: String, def: String = "") = localProps.getProperty(key, def).replace("\"", "\\\"")
+val apiBaseUrl = providers.gradleProperty("agriApiBaseUrl").orElse("http://10.0.2.2:8180")
 
 android {
     namespace = "vn.agricard.kiosk"
@@ -18,13 +11,16 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "MQTT_HOST", "\"${mqttProp("MQTT_HOST")}\"")
-        buildConfigField("int", "MQTT_PORT", mqttProp("MQTT_PORT", "8883"))
-        buildConfigField("String", "MQTT_USERNAME", "\"${mqttProp("MQTT_USERNAME")}\"")
-        buildConfigField("String", "MQTT_PASSWORD", "\"${mqttProp("MQTT_PASSWORD")}\"")
-        buildConfigField("String", "MQTT_SECRET", "\"${mqttProp("MQTT_SECRET")}\"")
+        buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.get().replace("\"", "")}\"")
     }
     buildFeatures { buildConfig = true }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
     sourceSets["main"].kotlin.srcDir("../shared/src/main/java")
     sourceSets["main"].res.srcDir("../shared/src/main/res")
     compileOptions {
@@ -34,7 +30,6 @@ android {
 }
 
 dependencies {
-    implementation(libs.mqttv3)
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")

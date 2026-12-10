@@ -78,7 +78,7 @@ internal class Dashboard(private val activity: KioskActivity, private val ui: Ki
             header.addView(ui.icon(R.drawable.k_leaf, ui.primary))
             ui.grow(header, ui.heading("AgriCard Kiosk", 20), 8, 8)
             if (signedIn) header.addView(ui.button("Đổi PIN", onClick = activity::changePin))
-            primary(if (signedIn) "Hoàn tất" else "Kết nối thẻ ảo",
+            primary(if (signedIn) "Hoàn tất" else "Quét thẻ NFC",
                 if (signedIn) activity::logout else activity::connect)
         } else {
             val up = ui.row()

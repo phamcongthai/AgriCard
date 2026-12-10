@@ -1,4 +1,5 @@
 plugins { id("com.android.application") }
+val apiBaseUrl = providers.gradleProperty("agriApiBaseUrl").orElse("https://api.example.invalid")
 
 // Demo CA is public material generated locally; it is trusted ONLY by debug APKs.
 val debugSecurityResources = layout.buildDirectory.dir("generated/security-res/debug")
@@ -26,6 +27,8 @@ tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(generate
 android {
  namespace="vn.agricard.mobile"
  compileSdk=37
+ sourceSets["main"].kotlin.srcDir("../shared/src/main/java")
+ sourceSets["main"].res.srcDir("../shared/src/main/res")
  sourceSets.getByName("debug").res.srcDir(debugSecurityResources.get().asFile)
  defaultConfig {
   applicationId="vn.agricard.mobile"
@@ -34,6 +37,7 @@ android {
   versionCode=3
   versionName="1.2.0-security"
   testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner"
+  buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.get().replace("\"", "")}\"")
  }
  buildFeatures { buildConfig=true }
  buildTypes {

@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         settings = SecureSettings(this)
         var damagedSettings=false
         val savedServer=try { settings.server() } catch (_: Exception) { damagedSettings=true;null }
-        api = ApiClient(if(damagedSettings) "" else savedServer ?: if (BuildConfig.DEBUG) "http://10.0.2.2:8180" else "https://localhost:8443")
+        api = ApiClient(if(damagedSettings) "" else savedServer ?: if (BuildConfig.DEBUG) "http://10.0.2.2:8180" else BuildConfig.API_BASE_URL)
         getPreferences(0).edit().remove("server").apply()
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         window.statusBarColor = ui.dark; window.navigationBarColor = Color.WHITE

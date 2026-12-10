@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: agricard-api
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./docker/cloud-backend.Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: AGRI_DB_URL
+        sync: false
+      - key: AGRI_DB_USER
+        sync: false
+      - key: AGRI_DB_PASSWORD
+        sync: false
+      - key: AGRI_MASTER_KEY
+        sync: false
+      - key: AGRI_NFC_KEY
+        sync: false
+      - key: AGRI_PIN_PEPPER
+        sync: false
+      - key: AGRI_ADMIN_PASSWORD
+        sync: false
+      - key: AGRI_WEB_ORIGIN
+        sync: false

@@ -15,8 +15,6 @@ import {
   Leaf,
 } from "lucide-react";
 import Admin from "./Admin";
-import Employee from "./Employee";
-import Kiosk from "./Kiosk";
 import "./style.css";
 import "@fontsource/be-vietnam-pro/400.css";
 import "@fontsource/be-vietnam-pro/500.css";
@@ -90,22 +88,10 @@ function App() {
           <span className="spinner" />
           Đang kết nối trang trại…
         </div>
-      ) : routes === "landing" ? (
-        <Landing />
-      ) : routes === "kiosk" ? (
-        <Kiosk
-          user={user}
-          signed={signed}
-          logout={logout}
-          notify={notify}
-          run={run}
-        />
       ) : !user ? (
-        <Login mode={routes} signed={signed} run={run} />
-      ) : routes === "admin" ? (
-        <Admin user={user} logout={logout} notify={notify} run={run} />
+        <Login mode="admin" signed={signed} run={run} />
       ) : (
-        <Employee user={user} logout={logout} notify={notify} run={run} />
+        <Admin user={user} logout={logout} notify={notify} run={run} />
       )}{" "}
       {toast && (
         <div role="status" className={"toast " + (toast.error ? "error" : "")}>
@@ -123,56 +109,6 @@ function App() {
         </div>
       )}
     </>
-  );
-}
-function Landing() {
-  return (
-    <div className="landing">
-      <Brand />
-      <div className="eyebrow">Hệ thống trang trại thông minh</div>
-      <h1>
-        Một trang trại.
-        <br />
-        <em>Mọi kết nối xanh.</em>
-      </h1>
-      <p>
-        Quản lý nhân sự, xác thực thẻ và chăm sóc từng khu vực
-        <br />
-        trong một hệ sinh thái trang trại ảo.
-      </p>
-      <div className="portal-grid">
-        {[
-          [
-            "/admin",
-            ShieldCheck,
-            "Quản trị",
-            "Duyệt hồ sơ, cấp thẻ và phân quyền.",
-          ],
-          [
-            "/employee",
-            Smartphone,
-            "Nhân viên",
-            "Gửi yêu cầu và quản lý thẻ cá nhân.",
-          ],
-          [
-            "/kiosk",
-            Monitor,
-            "Kiosk trang trại",
-            "Kết nối thẻ, giám sát và điều khiển.",
-          ],
-        ].map(([url, Icon, name, desc]) => (
-          <a href={url} className="portal" key={url}>
-            <Icon />
-            <h2>{name}</h2>
-            <p>{desc}</p>
-            <ArrowUpRight />
-          </a>
-        ))}
-      </div>
-      <span className="footnote">
-        Môi trường mô phỏng • PostgreSQL + Oracle Java Card Simulator
-      </span>
-    </div>
   );
 }
 function Login({ mode, signed, run }) {
@@ -216,9 +152,6 @@ function Login({ mode, signed, run }) {
         </footer>
       </section>
       <section className="login-form">
-        <a className="back-link" href="/">
-          ← Chọn giao diện
-        </a>
         <div className="login-inner">
           <span className="circle-icon">
             {mode === "admin" ? <ShieldCheck /> : <User />}

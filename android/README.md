@@ -1,3 +1,5 @@
+> ARCHIVED LOCAL/ORACLE FLOW: This document predates the NTAG215 cloud deployment. Follow README.md, Handofff.md and docs/CLOUD-DEPLOY.md for current security-branch steps.
+
 # AgriCard Android — Kotlin native
 
 Giao diện Android được viết bằng **Kotlin + native Android Views**, gọi REST bằng HttpURLConnection ở executor riêng. Không WebView, không load trang React. AGP 9.2.1 có [built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin); không thêm kotlin-android plugin trùng lặp.

@@ -16,6 +16,20 @@ CREATE TABLE IF NOT EXISTS biometric_keys(user_id BIGINT PRIMARY KEY REFERENCES 
 CREATE TABLE IF NOT EXISTS security_challenges(id TEXT PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES app_users,payload TEXT NOT NULL,intent_hash TEXT NOT NULL,session_hash TEXT NOT NULL,expires_at TIMESTAMPTZ NOT NULL);
 CREATE TABLE IF NOT EXISTS command_nonces(id TEXT PRIMARY KEY,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS auth_key_cipher TEXT;
+-- NFC cards are passive NDEF tags. Legacy Java Card columns remain for old local data,
+-- but only rows with an NFC payload are accepted in the cloud deployment.
+ALTER TABLE card_requests ADD COLUMN IF NOT EXISTS pin_hash TEXT;
+ALTER TABLE card_requests ADD COLUMN IF NOT EXISTS cccd_cipher TEXT;
+ALTER TABLE card_requests ADD COLUMN IF NOT EXISTS cccd_hash TEXT;
+ALTER TABLE card_requests ADD COLUMN IF NOT EXISTS photo_cipher TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS pin_hash TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS photo_cipher TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS nfc_payload_cipher TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS nfc_token_hash TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS nfc_uid TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS pin_failures INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS nfc_written_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS cards_nfc_token_hash ON cards(nfc_token_hash) WHERE nfc_token_hash IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS mqtt_sequences(device_id BIGINT PRIMARY KEY REFERENCES devices,seq BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS device_heartbeats(device_id BIGINT PRIMARY KEY REFERENCES devices,last_seen TIMESTAMPTZ NOT NULL);
