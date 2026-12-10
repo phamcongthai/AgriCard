@@ -18,6 +18,7 @@ import {
   Badge,
   Button,
   Field,
+  PasswordField,
   Empty,
   Modal,
   Brand,
@@ -109,7 +110,7 @@ export default function Employee({ user, logout, notify, run }) {
             )}
           </h1>
           <p className="muted">
-            Một kết nối nhỏ, cùng chăm sóc nông trại xanh.
+            Một kết nối nhỏ, cùng chăm sóc trang trại xanh.
           </p>
         </div>
         {!data ? (
@@ -130,14 +131,14 @@ export default function Employee({ user, logout, notify, run }) {
                     </h2>
                     <p>
                       {card
-                        ? "Mang danh tính của bạn đến kiosk để kết nối với nông trại."
+                        ? "Mang danh tính của bạn đến kiosk để kết nối với trang trại."
                         : req?.status === "REVISION"
                           ? req.note
                           : req?.status === "REJECTED"
                             ? req.note
                             : req
                               ? "Yêu cầu đã được ghi nhận. Bạn có thể theo dõi tiến trình bên dưới."
-                              : "Gửi hồ sơ để được cấp thẻ và quyền làm việc tại nông trại."}
+                              : "Gửi hồ sơ để được cấp thẻ và quyền làm việc tại trang trại."}
                     </p>
                     {canRequest && (
                       <Button
@@ -270,10 +271,17 @@ export default function Employee({ user, logout, notify, run }) {
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    const form = e.target;
+                    const form = e.currentTarget;
+                    const { oldPassword, newPassword, confirmPassword } =
+                      Object.fromEntries(new FormData(form));
+                    if (confirmPassword !== newPassword) {
+                      form.elements.confirmPassword.focus();
+                      return notify("Mật khẩu xác nhận chưa khớp.", true);
+                    }
                     setBusy(true);
-                    const f = Object.fromEntries(new FormData(form));
-                    const ok = await run(() => api("/me/password", "POST", f));
+                    const ok = await run(() =>
+                      api("/me/password", "POST", { oldPassword, newPassword }),
+                    );
                     setBusy(false);
                     if (ok) {
                       notify("Đã đổi mật khẩu");
@@ -281,17 +289,25 @@ export default function Employee({ user, logout, notify, run }) {
                     }
                   }}
                 >
-                  <Field label="Mật khẩu hiện tại">
-                    <input name="oldPassword" type="password" required />
-                  </Field>
-                  <Field label="Mật khẩu mới">
-                    <input
-                      name="newPassword"
-                      type="password"
-                      minLength={8}
-                      required
-                    />
-                  </Field>
+                  <PasswordField
+                    label="Mật khẩu hiện tại"
+                    name="oldPassword"
+                    autoComplete="current-password"
+                    required
+                  />
+                  <PasswordField
+                    label="Mật khẩu mới"
+                    name="newPassword"
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                  />
+                  <PasswordField
+                    label="Xác nhận mật khẩu mới"
+                    name="confirmPassword"
+                    autoComplete="new-password"
+                    required
+                  />
                   <Button type="submit" disabled={busy} variant="full">
                     Lưu mật khẩu
                   </Button>
@@ -373,28 +389,24 @@ export default function Employee({ user, logout, notify, run }) {
               </Field>
             </div>
             <div className="form-grid">
-              <Field label="PIN thẻ">
-                <input
-                  name="pin"
-                  type="password"
-                  required
-                  inputMode="numeric"
-                  pattern="[0-9]{4,8}"
-                  maxLength={8}
-                  autoComplete="new-password"
-                />
-              </Field>
-              <Field label="Nhập lại PIN">
-                <input
-                  name="confirmPin"
-                  type="password"
-                  required
-                  inputMode="numeric"
-                  pattern="[0-9]{4,8}"
-                  maxLength={8}
-                  autoComplete="new-password"
-                />
-              </Field>
+              <PasswordField
+                label="PIN thẻ"
+                name="pin"
+                required
+                inputMode="numeric"
+                pattern="[0-9]{4,8}"
+                maxLength={8}
+                autoComplete="new-password"
+              />
+              <PasswordField
+                label="Nhập lại PIN"
+                name="confirmPin"
+                required
+                inputMode="numeric"
+                pattern="[0-9]{4,8}"
+                maxLength={8}
+                autoComplete="new-password"
+              />
             </div>
             <div className="info-note">
               <Lock size={18} />

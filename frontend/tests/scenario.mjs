@@ -203,7 +203,10 @@ try {
   let group = await call("/admin/groups", A, {
     name: "QA " + suffix,
     description: "Nhóm kiểm thử",
-    entries: [{ areaId: 1, action: "PUMP" }],
+    entries: [
+      { areaId: 1, action: "PUMP" },
+      { areaId: 3, action: "VIEW" },
+    ],
   });
   await call(
     "/admin/users/" + qa.id,
@@ -244,12 +247,56 @@ try {
   qo = await call("/employee/overview", qlogin.token);
   let qc = qo.cards.find((c) => c.status === "ACTIVE");
   let qk = await call("/kiosk/login", null, { cardId: qc.id, pin: "5678" });
-  await call("/admin/groups", A, {
-    id: group.id,
-    name: "QA " + suffix,
-    description: "Quyền sửa trực tiếp",
-    entries: [{ areaId: 2, action: "LIGHT" }],
+  const editor = await browser.newPage();
+  await editor.addInitScript((t) => localStorage.setItem("agri-admin", t), A);
+  await editor.goto(base + "/admin");
+  await editor
+    .locator(".sidebar")
+    .getByRole("button", { name: "Bộ quyền" })
+    .click();
+  const editGroup = editor
+    .locator(".group-card")
+    .filter({
+      has: editor.getByRole("heading", { name: "QA " + suffix, exact: true }),
+    })
+    .getByRole("button", { name: "Xem & sửa ma trận" });
+  await editGroup.click();
+  const matrix = editor.getByRole("dialog");
+  assert.deepEqual(await matrix.getByRole("columnheader").allTextContents(), [
+    "Khu vực",
+    "Điều khiển bơm",
+    "Điều khiển đèn",
+    "Cấu hình tự động",
+  ]);
+  const monitorC = matrix.getByRole("button", {
+    name: "Chỉ giám sát Vườn cây C",
   });
+  assert.equal(await monitorC.getAttribute("aria-pressed"), "true");
+  await matrix.getByLabel("Nhà kính A Điều khiển bơm").uncheck();
+  await matrix.getByLabel("Vườn rau B Điều khiển đèn").check();
+  await matrix.getByRole("button", { name: "Lưu bộ quyền" }).click();
+  await matrix.waitFor({ state: "hidden" });
+  const granted = await call("/kiosk/areas", qk.token);
+  assert.deepEqual(
+    granted.map((a) => a.id),
+    [2, 3],
+  );
+  assert.deepEqual(granted[1].permissions, [{ action: "VIEW" }]);
+  await call("/kiosk/logs/3", qk.token);
+  const pumpC = granted[1].devices.find((d) => d.type === "PUMP");
+  await call(
+    "/kiosk/devices/" + pumpC.id + "/command",
+    qk.token,
+    { action: "ON" },
+    "POST",
+    403,
+  );
+  await editGroup.click();
+  await monitorC.click();
+  await matrix.getByRole("button", { name: "Lưu bộ quyền" }).click();
+  await matrix.waitFor({ state: "hidden" });
+  await editor.close();
+  await call("/kiosk/logs/3", qk.token, undefined, "GET", 403);
   let v = await call("/kiosk/areas", qk.token);
   assert.deepEqual(
     v.map((a) => a.id),
@@ -382,7 +429,7 @@ try {
   assert.equal(await kiosk.locator(".area-tabs>button").count(), 2);
   await kiosk.getByRole("button", { name: "Hoàn tất", exact: true }).click();
   await kiosk
-    .getByRole("heading", { name: "Nhịp sống của nông trại" })
+    .getByRole("heading", { name: "Nhịp sống của trang trại" })
     .waitFor();
   pass("Kiosk UI card verification, area scoping and explicit logout");
   assert.deepEqual(consoleErrors, []);

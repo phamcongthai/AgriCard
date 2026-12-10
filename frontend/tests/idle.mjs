@@ -32,7 +32,7 @@ try {
     "seconds",
   );
   await page
-    .getByRole("heading", { name: "Nhịp sống của nông trại" })
+    .getByRole("heading", { name: "Nhịp sống của trang trại" })
     .waitFor({ timeout: 25000 });
   const res = await http.get("/api/kiosk/areas", {
     headers: { Authorization: "Bearer " + token },

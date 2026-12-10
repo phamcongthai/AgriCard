@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS app_users(id BIGSERIAL PRIMARY KEY, username VARCHAR(64) UNIQUE NOT NULL, password_hash TEXT NOT NULL, full_name TEXT NOT NULL, role VARCHAR(8) NOT NULL CHECK(role IN ('ADMIN','NV')), active BOOLEAN NOT NULL DEFAULT TRUE, group_id BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS app_users(id BIGSERIAL PRIMARY KEY, username VARCHAR(64) NOT NULL, password_hash TEXT NOT NULL, full_name TEXT NOT NULL, role VARCHAR(8) NOT NULL CHECK(role IN ('ADMIN','NV')), active BOOLEAN NOT NULL DEFAULT TRUE, group_id BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS areas(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL UNIQUE,description TEXT NOT NULL DEFAULT '',active BOOLEAN NOT NULL DEFAULT TRUE);
 CREATE TABLE IF NOT EXISTS permission_groups(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL UNIQUE,description TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS permission_entries(group_id BIGINT REFERENCES permission_groups ON DELETE CASCADE,area_id BIGINT REFERENCES areas,action VARCHAR(32) NOT NULL CHECK(action IN ('VIEW','PUMP','LIGHT','AUTO')),PRIMARY KEY(group_id,area_id,action));
@@ -12,3 +12,11 @@ CREATE TABLE IF NOT EXISTS sensor_readings(id BIGSERIAL PRIMARY KEY,sensor_id BI
 CREATE INDEX IF NOT EXISTS reading_sensor_time ON sensor_readings(sensor_id,measured_at DESC);
 CREATE TABLE IF NOT EXISTS action_logs(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES app_users,area_id BIGINT REFERENCES areas,device_id BIGINT REFERENCES devices,action TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '',status TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),completed_at TIMESTAMPTZ);
 CREATE INDEX IF NOT EXISTS log_area_time ON action_logs(area_id,created_at DESC);
+-- Additive migration: legacy cards remain v1 until explicitly reset/reissued.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS crypto_version INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS rsa_public_key TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS pending_pin_cipher TEXT;
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS irrigation_ends_at TIMESTAMPTZ;
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS app_users_current_username ON app_users(username) WHERE deleted_at IS NULL;
+ALTER TABLE app_users DROP CONSTRAINT IF EXISTS app_users_username_key;

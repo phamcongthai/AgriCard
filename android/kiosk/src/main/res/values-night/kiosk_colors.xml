@@ -1,0 +1,19 @@
+<resources>
+    <color name="k_background">#101813</color>
+    <color name="k_surface">#1A251E</color>
+    <color name="k_ink">#EBF3ED</color>
+    <color name="k_secondary">#BACCC0</color>
+    <color name="k_border">#35473C</color>
+    <color name="k_tint">#233B2C</color>
+    <color name="k_primary">#93D5A6</color>
+    <color name="k_on_primary">#092A19</color>
+    <color name="k_forest">#163C2E</color>
+    <color name="k_mist">#CFDFCF</color>
+    <color name="k_lime">#D4EF9A</color>
+    <color name="k_soil">#E0C29B</color>
+    <color name="k_sand">#3D3226</color>
+    <color name="k_water">#A3D9E0</color>
+    <color name="k_aqua">#223A40</color>
+    <color name="k_danger">#FFB3A8</color>
+    <color name="k_danger_bg">#3E2624</color>
+</resources>

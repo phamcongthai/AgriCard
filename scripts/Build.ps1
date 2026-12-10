@@ -20,7 +20,8 @@ if($LASTEXITCODE){throw 'Backend build failed'}
 if($Android){
  $env:ANDROID_HOME=if($env:ANDROID_HOME){$env:ANDROID_HOME}else{"$env:LOCALAPPDATA\Android\Sdk"}
  Push-Location "$root\android"
- try{& .\gradlew.bat :app:assembleDebug --console=plain --no-daemon;if($LASTEXITCODE){throw 'Android build failed'}}finally{Pop-Location}
+ try{& .\gradlew.bat :app:assembleDebug :kiosk:assembleDebug --console=plain --no-daemon;if($LASTEXITCODE){throw 'Android build failed'}}finally{Pop-Location}
  New-Item -ItemType Directory -Force "$root\dist" | Out-Null
  Copy-Item "$root\android\app\build\outputs\apk\debug\app-debug.apk" "$root\dist\AgriCard-Employee.apk" -Force
+ Copy-Item "$root\android\kiosk\build\outputs\apk\debug\kiosk-debug.apk" "$root\dist\AgriCard-Kiosk.apk" -Force
 }

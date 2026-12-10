@@ -1,0 +1,70 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_open" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_surface" android:clipToOutline="true">
+    <LinearLayout android:id="@+id/widget_heading" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="8dp"
+        android:minHeight="56dp" android:background="@color/widget_header">
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Cảm biến AgriCard" android:textColor="@color/widget_header_text" android:fontFamily="sans-serif-medium"
+                android:textSize="22sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
+            <TextView android:id="@+id/widget_time" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/widget_header_secondary" android:textSize="12sp" android:layout_marginTop="2dp"
+                android:maxLines="1" android:ellipsize="end" android:visibility="gone" android:includeFontPadding="false" />
+        </LinearLayout>
+        <ImageView android:id="@+id/widget_mark" android:layout_width="32dp" android:layout_height="32dp"
+            android:layout_marginEnd="8dp" android:src="@drawable/widget_sprout" android:importantForAccessibility="no" />
+        <LinearLayout android:id="@+id/widget_compact_actions" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:visibility="gone">
+            <ImageButton android:id="@+id/widget_refresh_icon" style="@style/WidgetIconAction"
+                android:src="@drawable/widget_refresh" android:contentDescription="Làm mới" />
+            <ImageButton android:id="@+id/widget_choose_icon" style="@style/WidgetIconAction"
+                android:layout_marginStart="8dp" android:src="@drawable/widget_switch" android:contentDescription="Đổi khu vực" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/widget_metrics" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:orientation="vertical">
+        <LinearLayout style="@style/WidgetRow">
+            <LinearLayout style="@style/WidgetMetric">
+                <TextView style="@style/WidgetLabel" android:text="Nhiệt độ" />
+                <TextView android:id="@+id/widget_temp" style="@style/WidgetReading" />
+            </LinearLayout>
+            <LinearLayout style="@style/WidgetMetric">
+                <TextView style="@style/WidgetLabel" android:text="Độ ẩm đất" />
+                <TextView android:id="@+id/widget_soil" style="@style/WidgetReading" />
+            </LinearLayout>
+        </LinearLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginHorizontal="16dp"
+            android:background="@color/widget_rule" android:importantForAccessibility="no" />
+        <LinearLayout style="@style/WidgetRow">
+            <LinearLayout style="@style/WidgetMetric">
+                <TextView style="@style/WidgetLabel" android:text="Độ ẩm không khí" />
+                <TextView android:id="@+id/widget_humidity" style="@style/WidgetReading" />
+            </LinearLayout>
+            <LinearLayout style="@style/WidgetMetric">
+                <TextView style="@style/WidgetLabel" android:text="Ánh sáng" />
+                <TextView android:id="@+id/widget_light" style="@style/WidgetReading" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="16dp"
+        android:textSize="16sp" android:textColor="@color/widget_ink" android:visibility="gone" />
+    <LinearLayout android:id="@+id/widget_actions" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="1dp"
+            android:background="@color/widget_rule" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:paddingHorizontal="8dp">
+            <TextView android:id="@+id/widget_refresh" style="@style/WidgetAction"
+                android:drawableStart="@drawable/widget_refresh" android:text="Làm mới" />
+            <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="1dp"
+                android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_choose" style="@style/WidgetAction"
+                android:drawableStart="@drawable/widget_switch" android:text="Đổi khu vực" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

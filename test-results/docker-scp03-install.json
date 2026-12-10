@@ -1,0 +1,148 @@
+{
+  "status": "PASS",
+  "completedAt": "2026-12-08T17:40:01.221Z",
+  "web": "http://localhost:8180",
+  "services": {
+    "db": "healthy",
+    "backend": "healthy",
+    "frontend": "healthy"
+  },
+  "simulator": "Oracle Java Card Simulator 26.0 (Windows), worker in Linux backend",
+  "preSeedCardCount": 0,
+  "scp03Client": "Simulator samples/client.config.properties, read-only bind",
+  "activeV2Cards": 8,
+  "distinctEnrolledRsaKeys": 8,
+  "distinctChallenges": 8,
+  "cards": [
+    {
+      "username": "nv01",
+      "cardStatus": "ACTIVE",
+      "cryptoVersion": 2,
+      "jpegBytes": 6486,
+      "jpegSha256": "66de01453065a24de87e09aa08d5f10405b0e7e1c1fabab4aedca88e633eeb20",
+      "profileAndJpegMatched": true,
+      "aesRecordBytes": 228,
+      "rsa2048SignatureVerified": true,
+      "kioskAreaIds": [
+        1,
+        2
+      ]
+    },
+    {
+      "username": "nv02",
+      "cardStatus": "ACTIVE",
+      "cryptoVersion": 2,
+      "jpegBytes": 6446,
+      "jpegSha256": "03c8c25b4b6f4dc16a4ac4c3cfa9ff29a07bf20c771a960c4d6f8de75f16222c",
+      "profileAndJpegMatched": true,
+      "aesRecordBytes": 228,
+      "rsa2048SignatureVerified": true,
+      "kioskAreaIds": [
+        2,
+        3
+      ]
+    },
+    {
+      "username": "nv03",
+      "cardStatus": "ACTIVE",
+      "cryptoVersion": 2,
+      "jpegBytes": 7381,
+      "jpegSha256": "a315f4b5c045f8a3870f4b52bc61e0822b3a6f09d9616396af964c5d6090d7b6",
+      "profileAndJpegMatched": true,
+      "aesRecordBytes": 228,
+      "rsa2048SignatureVerified": true,
+      "kioskAreaIds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "username": "nv04",
+      "cardStatus": "ACTIVE",
+      "cryptoVersion": 2,
+      "jpegBytes": 6487,
+      "jpegSha256": "39a6b9564efdf801a726765226749587613ed4f64bdc2000f31367762571e302",
+      "profileAndJpegMatched": true,
+      "aesRecordBytes": 228,
+      "rsa2048SignatureVerified": true,
+      "kioskAreaIds": [
+        1,
+        2
+      ]
+    },
+    {
+      "username": "nv05",
+      "cardStatus": "ACTIVE",
+      "cryptoVersion": 2,
+      "jpegBytes": 6919,
+      "jpegSha256": "dc58437495472aa92d7d3d0b5638fbd9f3ad427a093a9e0266e2cd457ae32fd4",
+      "profileAndJpegMatched": true,
+      "aesRecordBytes": 228,
+      "rsa2048SignatureVerified": true,
+      "kioskAreaIds": [
+        2,
+        3
+      ]
+    },
+    {
+      "username": "nv06",
+      "cardStatus": "ACTIVE",
+      "cryptoVersion": 2,
+      "jpegBytes": 6731,
+      "jpegSha256": "42fee8ff27453fa72c07c2b8b259df0e23dcb0517e9732df2aed1fa07558e2ab",
+      "profileAndJpegMatched": true,
+      "aesRecordBytes": 228,
+      "rsa2048SignatureVerified": true,
+      "kioskAreaIds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "username": "nv07",
+      "cardStatus": "ACTIVE",
+      "cryptoVersion": 2,
+      "jpegBytes": 6803,
+      "jpegSha256": "f3f10307344c9262c94f7f288b27bb6665a1020a21a0b41b199b1025c18c852c",
+      "profileAndJpegMatched": true,
+      "aesRecordBytes": 228,
+      "rsa2048SignatureVerified": true,
+      "kioskAreaIds": [
+        1,
+        2
+      ]
+    },
+    {
+      "username": "nv08",
+      "cardStatus": "ACTIVE",
+      "cryptoVersion": 2,
+      "jpegBytes": 6494,
+      "jpegSha256": "ed612ea8cafbaea446aab7528ae13feae19ae3654a531213090e6b713ba2ea29",
+      "profileAndJpegMatched": true,
+      "aesRecordBytes": 228,
+      "rsa2048SignatureVerified": true,
+      "kioskAreaIds": [
+        2,
+        3
+      ]
+    }
+  ],
+  "browser": {
+    "channel": "msedge",
+    "adminNv01": {
+      "rsaVerified": true,
+      "ciphertextFields": 5
+    },
+    "kioskNv01": {
+      "login": true,
+      "areas": [
+        "Nhà kính A",
+        "Vườn rau B"
+      ],
+      "logout": true
+    },
+    "pageErrors": []
+  }
+}

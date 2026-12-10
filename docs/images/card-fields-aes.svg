@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1120" viewBox="0 0 1280 1120" role="img" aria-labelledby="title desc">
+<title id="title">Từng trường của thẻ được mã hóa và lưu thế nào?</title><desc id="desc">Năm trường ASCII ghép thành hồ sơ, chia đoạn 200 byte; ảnh JPEG nằm riêng. Mỗi đoạn được AES-256-GCM mã hóa thành bản ghi 228 byte trong applet.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0L8 3L0 6" fill="none" stroke="#2d7453" stroke-width="2"/></marker></defs>
+<rect width="1280" height="1120" rx="24" fill="#f3f7ef"/>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#183f30">
+<text x="48" y="60" font-size="30" font-weight="700">BÊN TRONG THẺ NHÂN VIÊN</text>
+<text x="48" y="94" font-size="18" fill="#527060">Ví dụ minh họa cấu trúc • Khóa và ciphertext thực tế khác nhau ở mỗi thẻ</text>
+<rect x="48" y="122" width="1184" height="284" rx="18" fill="white" stroke="#c9dbcb"/>
+<text x="72" y="158" font-size="20" font-weight="700">1. Hồ sơ gốc: 5 trường, chuyển thành ASCII không dấu</text>
+<g font-size="17">
+<text x="78" y="201">Mã thẻ</text><text x="327" y="201">Mã nhân viên</text><text x="545" y="201">Họ tên</text><text x="819" y="201">Ngày sinh</text><text x="1031" y="201">CCCD</text>
+<g font-weight="600"><text x="78" y="237">AG-12345678</text><text x="327" y="237">2</text><text x="545" y="237">Nguyen Minh An</text><text x="819" y="237">2000-01-15</text><text x="1031" y="237">000000000001</text></g>
+<g fill="#698270" font-size="15"><text x="78" y="269">11 byte • vị trí 0–10</text><text x="327" y="269">1 byte • vị trí 12</text><text x="545" y="269">14 byte • vị trí 14–27</text><text x="819" y="269">10 byte • vị trí 29–38</text><text x="1031" y="269">12 byte • vị trí 40–51</text></g>
+</g>
+<path d="M155 285V305H1100V285M360 285V305M630 285V305M885 285V305" fill="none" stroke="#2d7453" stroke-width="2"/>
+<path d="M640 305V325" fill="none" stroke="#2d7453" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="72" y="332" width="1136" height="50" rx="10" fill="#e8f1e4"/>
+<text x="92" y="363" font-family="Consolas,monospace" font-size="20">AG-12345678|2|Nguyen Minh An|2000-01-15|000000000001</text>
+<path d="M640 408V443" stroke="#2d7453" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="48" y="456" width="764" height="146" rx="18" fill="white" stroke="#c9dbcb"/>
+<text x="72" y="491" font-size="20" font-weight="700">2. Chia hồ sơ thành đoạn tối đa 200 byte</text>
+<text x="72" y="525" font-size="17">Ví dụ: 52 byte hồ sơ + 148 byte đệm 0 = 200 byte đầu vào AES.</text>
+<text x="72" y="555" font-size="17">Dấu | chiếm 1 byte. Hồ sơ tối đa 512 byte → tối đa 3 đoạn.</text>
+<text x="72" y="583" font-size="16" fill="#527060">Không tạo 5 khóa riêng; cả đoạn dùng một khóa AES của thẻ.</text>
+<rect x="836" y="456" width="396" height="146" rx="18" fill="#e4eee3" stroke="#c9dbcb"/>
+<text x="860" y="491" font-size="20" font-weight="700">Ảnh là dữ liệu riêng</text>
+<text x="860" y="525" font-size="17">JPEG ≤ 12.288 byte → ≤ 62 đoạn.</text>
+<text x="860" y="555" font-size="17">Cũng mã hóa AES-GCM theo đoạn.</text>
+<text x="860" y="583" font-size="16" fill="#527060">Không lưu đường dẫn ảnh thay cho ảnh.</text>
+<path d="M430 605V636H1030V605" fill="none" stroke="#2d7453" stroke-width="3"/>
+<path d="M640 636V658" fill="none" stroke="#2d7453" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="180" y="672" width="920" height="113" rx="18" fill="#205c40"/>
+<text x="212" y="710" font-size="23" font-weight="700" fill="white">3. AES-256-GCM thực thi bên trong applet</text>
+<text x="212" y="742" font-size="17" fill="#e1f1db">Khóa AES riêng của thẻ + nonce ngẫu nhiên mới cho mỗi lần ghi.</text>
+<text x="212" y="769" font-size="17" fill="#e1f1db">AAD = loại dữ liệu (1 byte) + vị trí (2 byte) + độ dài thật (2 byte).</text>
+<path d="M640 787V822" stroke="#2d7453" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="48" y="855" font-size="20" font-weight="700">4. Bản ghi lưu bền vững trong mảng info / image của applet</text>
+<rect x="48" y="879" width="240" height="66" rx="10" fill="#d2e7bc"/>
+<rect x="300" y="879" width="680" height="66" rx="10" fill="#246a49"/>
+<rect x="992" y="879" width="240" height="66" rx="10" fill="#f0dda6"/>
+<text x="72" y="920" font-size="20" font-weight="700">Nonce · 12 byte</text>
+<text x="330" y="920" font-size="20" font-weight="700" fill="white">Ciphertext · 200 byte (không đọc được hồ sơ/ảnh)</text>
+<text x="1015" y="920" font-size="20" font-weight="700">GCM tag · 16 byte</text>
+<text x="48" y="977" font-size="18">Mỗi bản ghi = 228 byte. Các trường vẫn có vị trí tương ứng trong ciphertext,</text>
+<text x="48" y="1005" font-size="18">nhưng dùng chung nonce/tag của đoạn; không thể tách từng trường ra giải mã độc lập.</text>
+<text x="48" y="1050" font-size="18" font-weight="600">Đọc: xác minh PIN → kiểm tra GCM tag → giải mã → trả hồ sơ / JPEG cho giao diện.</text>
+<text x="48" y="1080" font-size="16" fill="#527060">PIN do OwnerPIN quản lý. AES key / RSA private key không nằm trong hồ sơ và không có lệnh xuất khóa.</text>
+</g></svg>

@@ -1,7 +1,7 @@
 import { chromium, request } from "@playwright/test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-const base = (process.env.AGRI_BASE_URL || "http://127.0.0.1:8180"),
+const base = process.env.AGRI_BASE_URL || "http://127.0.0.1:8180",
   browser = await chromium.launch({ channel: "msedge", headless: true });
 const stamp = Date.now().toString().slice(-8),
   username = "ui_" + stamp,
@@ -33,9 +33,25 @@ try {
   await dialog.getByLabel("Họ và tên").fill(name);
   await dialog.getByLabel("Tên tài khoản").fill(username);
   await dialog.getByLabel("Mật khẩu ban đầu").fill("Employee@2026");
-  await dialog
-    .getByRole("button", { name: "Tạo tài khoản", exact: true })
-    .click();
+  const confirmation = dialog.getByLabel("Xác nhận mật khẩu");
+  const create = dialog.getByRole("button", {
+    name: "Tạo tài khoản",
+    exact: true,
+  });
+  await create.click();
+  assert(
+    await confirmation.evaluate(
+      (el) => el.validity.valueMissing && el.matches(":focus"),
+    ),
+  );
+  await confirmation.fill("Employee@2026 ");
+  await create.click();
+  await admin
+    .getByRole("status")
+    .getByText("Mật khẩu xác nhận chưa khớp.")
+    .waitFor();
+  await confirmation.fill("Employee@2026");
+  await create.click();
   await dialog.waitFor({ state: "hidden" });
   console.log("PASS UI admin creates employee");
   const phone = await browser.newPage({
@@ -43,6 +59,33 @@ try {
     isMobile: true,
   });
   await login(phone, "/employee", username, "Employee@2026");
+  await phone.getByRole("button", { name: "Tài khoản", exact: true }).click();
+  await phone.getByLabel("Mật khẩu hiện tại").fill("Employee@2026");
+  const newPassword = "EmployeeUpdated@2026";
+  await phone.getByLabel("Mật khẩu mới", { exact: true }).fill(newPassword);
+  const repeat = phone.getByLabel("Xác nhận mật khẩu mới");
+  const save = phone.getByRole("button", { name: "Lưu mật khẩu" });
+  await save.click();
+  assert(await repeat.evaluate((el) => el.validity.valueMissing));
+  await repeat.fill(newPassword + " ");
+  await save.click();
+  await phone
+    .getByText("Mật khẩu xác nhận chưa khớp.", { exact: true })
+    .waitFor();
+  await repeat.fill(newPassword);
+  await repeat.locator("..").getByRole("button", { name: "Hiện mật khẩu", exact: true }).click();
+  assert.equal(await repeat.getAttribute("type"), "text");
+  assert.equal(await repeat.inputValue(), newPassword);
+  assert.equal(await phone.getByLabel("Mật khẩu mới", { exact: true }).getAttribute("type"), "password");
+  await save.click();
+  await phone.getByText("Đã đổi mật khẩu", { exact: true }).waitFor();
+  assert.equal(await repeat.inputValue(), "");
+  assert.equal(await repeat.getAttribute("type"), "password");
+  await phone.getByRole("button", { name: "Đăng xuất" }).click();
+  await phone.getByLabel("Tên tài khoản").waitFor();
+  await login(phone, "/employee", username, newPassword);
+  await phone.getByRole("button", { name: "Tài khoản", exact: true }).waitFor();
+  console.log("PASS UI employee confirms new password and signs back in");
   await phone
     .getByRole("button", { name: "Yêu cầu cấp thẻ", exact: true })
     .click();
@@ -95,11 +138,17 @@ try {
     .getByRole("button", { name: "Kết nối thẻ ảo", exact: true })
     .click();
   const selector = kiosk.getByLabel("Chọn thẻ ảo");
+  // The card list arrives asynchronously after opening the connection dialog.
+  await selector
+    .locator("option")
+    .filter({ hasText: name })
+    .waitFor({ state: "attached" });
   await selector.selectOption({
     label: (await selector.locator("option").allTextContents()).find((x) =>
       x.includes(name),
     ),
   });
+  assert((await selector.locator("option:checked").innerText()).includes(name));
   await kiosk.getByLabel("PIN thẻ", { exact: true }).fill("246810");
   await kiosk
     .getByRole("button", { name: "Xác thực thẻ", exact: true })
@@ -126,6 +175,7 @@ try {
         name,
         checks: [
           "admin creates employee in UI",
+          "employee confirms the new password and signs back in",
           "photo input + JPEG compression",
           "employee submits request and chosen PIN",
           "admin selects group and issues actual card",

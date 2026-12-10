@@ -4,17 +4,17 @@
     {
       "route": "admin",
       "status": "PASS",
-      "title": "AgriCard · Nông trại An Nhiên"
+      "title": "AgriCard · Trang trại An Nhiên"
     },
     {
       "route": "employee",
       "status": "PASS",
-      "title": "AgriCard · Nông trại An Nhiên"
+      "title": "AgriCard · Trang trại An Nhiên"
     },
     {
       "route": "kiosk",
       "status": "PASS",
-      "title": "AgriCard · Nông trại An Nhiên"
+      "title": "AgriCard · Trang trại An Nhiên"
     },
     {
       "route": "admin/cards",

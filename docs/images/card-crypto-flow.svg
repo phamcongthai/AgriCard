@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" role="img" aria-labelledby="title">
+<title id="title">AgriCard: cấp thẻ AES và xác thực RSA tại kiosk</title>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0L8 3L0 6" fill="none" stroke="#26714d" stroke-width="2"/></marker></defs>
+<rect width="1280" height="800" rx="24" fill="#f3f7ef"/>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#183f30">
+<text x="48" y="58" font-size="30" font-weight="700">AES BẢO VỆ DỮ LIỆU • RSA XÁC THỰC THẺ</text>
+<text x="48" y="94" font-size="18" fill="#607565">Nhánh main · Môn Thẻ thông minh · Oracle Java Card Simulator</text>
+<g font-size="20" font-weight="600"><text x="70" y="151">ỨNG DỤNG / ADMIN</text><text x="486" y="151">BACKEND + DB</text><text x="904" y="151">APPLET TRÊN THẺ</text></g>
+<g stroke="#c3d7c5" stroke-dasharray="5 6"><path d="M240 172V741"/><path d="M640 172V741"/><path d="M1040 172V741"/></g>
+<rect x="48" y="192" width="340" height="90" rx="14" fill="#e0edd6"/>
+<text x="68" y="226" font-size="20" font-weight="700">1. Cấp thẻ</text><text x="68" y="256" font-size="17">Duyệt hồ sơ + ảnh + PIN đã chọn</text>
+<path d="M390 237H472" stroke="#26714d" stroke-width="2" marker-end="url(#a)"/>
+<rect x="484" y="192" width="314" height="90" rx="14" fill="white" stroke="#c3d7c5"/>
+<text x="504" y="226" font-size="18">SCP03: cài applet theo AID</text><text x="504" y="256" font-size="17">Ghi dữ liệu → đọc lại đối chiếu</text>
+<path d="M800 237H880" stroke="#26714d" stroke-width="2" marker-end="url(#a)"/>
+<rect x="892" y="185" width="340" height="110" rx="14" fill="#205c40"/>
+<text x="912" y="216" fill="white" font-size="18">Tạo AES-256 + cặp khóa RSA</text><text x="912" y="245" fill="white" font-size="17">Mã hóa hồ sơ/ảnh bằng AES-GCM</text><text x="912" y="274" fill="white" font-size="17">Giữ khóa bí mật trong thẻ</text>
+<path d="M890 318H800" stroke="#26714d" stroke-width="2" marker-end="url(#a)"/>
+<text x="487" y="322" font-size="17">DB chỉ nhận khóa công khai RSA</text>
+<rect x="48" y="372" width="340" height="90" rx="14" fill="#e0edd6"/>
+<text x="68" y="406" font-size="20" font-weight="700">2. Quét tại kiosk</text><text x="68" y="436" font-size="17">Chọn thẻ + nhập PIN</text>
+<path d="M390 417H472" stroke="#26714d" stroke-width="2" marker-end="url(#a)"/>
+<rect x="484" y="372" width="314" height="90" rx="14" fill="white" stroke="#c3d7c5"/>
+<text x="504" y="406" font-size="18">Tạo thử thách ngẫu nhiên mới</text><text x="504" y="436" font-size="17">32 byte → gửi APDU xuống thẻ</text>
+<path d="M800 417H880" stroke="#26714d" stroke-width="2" marker-end="url(#a)"/>
+<rect x="892" y="372" width="340" height="90" rx="14" fill="#205c40"/>
+<text x="912" y="406" fill="white" font-size="18">Ký thử thách bằng khóa riêng RSA</text><text x="912" y="436" fill="white" font-size="17">Trả chữ ký 256 byte, không trả khóa</text>
+<path d="M890 492H800" stroke="#26714d" stroke-width="2" marker-end="url(#a)"/>
+<text x="489" y="500" font-size="17">Xác minh bằng khóa công khai đã lưu</text>
+<rect x="484" y="537" width="748" height="87" rx="14" fill="white" stroke="#c3d7c5"/>
+<text x="506" y="571" font-size="18" font-weight="600">RSA hợp lệ → VERIFY PIN → giải mã hồ sơ → đối chiếu danh tính</text>
+<text x="506" y="601" font-size="17">Sai chữ ký / PIN / trạng thái thẻ → từ chối. Sai PIN 3 lần → khóa PIN.</text>
+<rect x="48" y="664" width="1184" height="72" rx="14" fill="#d6e8c9"/>
+<text x="72" y="695" font-size="20" font-weight="700">3. Thành công → tạo phiên kiosk → tra quyền area trong DB</text>
+<text x="72" y="721" font-size="17">RSA không thay thế PIN hay phân quyền. AES lưu trữ không đồng nghĩa mã hóa đường truyền APDU.</text>
+<text x="48" y="776" font-size="16" fill="#607565">Chỉ dùng dữ liệu demo. Simulator không cung cấp tính chống sao chép/chống can thiệp vật lý như chip thật.</text>
+</g></svg>

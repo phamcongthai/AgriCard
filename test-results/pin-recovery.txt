@@ -1,0 +1,7 @@
+Backend restarted after confirmed card CHANGE with the previous DB PIN still committed
+PASS crash after card CHANGE: kiosk accepted new PIN, admin read exact profile/JPEG, both DB copies synchronized
+Backend restarted after confirmed card CHANGE with the previous DB PIN still committed
+PASS admin-first recovery after second crash, followed by kiosk login
+PASS rejected old PIN and ordinary subsequent PIN change
+PASS interrupted before card CHANGE: repeated admin reads preserved retries, kiosk confirmed original PIN
+PASS three incorrect kiosk logins still lock the disposable card

@@ -56,8 +56,10 @@ if(!(Test-Path "$SmartCardHome\tools\apache-maven-3.9.16\bin\mvn.cmd")){
  if((Get-FileHash "$downloads\maven.zip" -Algorithm SHA512).Hash -ne $sha){throw 'Maven checksum mismatch'}
  Unpack "$downloads\maven.zip" "$SmartCardHome\tools"
 }
-if(!(Test-Path "$SmartCardHome\config\oracle-client.properties")){
- Copy-Item "$root\config\oracle-client.demo.properties" "$SmartCardHome\config\oracle-client.properties"
+$clientConfig=& "$PSScriptRoot\Get-CardClientConfig.ps1" -SmartCardHome $SmartCardHome
+$installedConfig=Join-Path $SmartCardHome 'config\oracle-client.properties'
+if($clientConfig -ne $installedConfig){
+ [IO.File]::Copy($clientConfig,$installedConfig,$false)
 }
 if(!(Test-Path "$root\tools\pgsql\bin\pg_ctl.exe")){
  if($PostgresHome){Copy-Item $PostgresHome "$root\tools\pgsql" -Recurse}

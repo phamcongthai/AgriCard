@@ -12,7 +12,9 @@ $env:PGPASSWORD=$cfg.dbPassword
 New-Item -ItemType Directory -Force "$Destination\data","$Destination\logs","$Destination\tools" | Out-Null
 & "$root\tools\pgsql\bin\pg_dump.exe" -h 127.0.0.1 -p 55432 -U agricard -d agricard -Fc -f "$Destination\data\transfer.backup"
 if($LASTEXITCODE){throw 'Backup failed. Do not use this transfer folder.'}
-foreach($folder in @('backend','frontend','card','bridge','scripts','android','dist','licenses','database','demo','config')){
+$folders=@('backend','frontend','card','bridge','scripts','android','licenses','database','demo','config')
+if(Test-Path -LiteralPath "$root\dist" -PathType Container){$folders+='dist'}
+foreach($folder in $folders){
  & robocopy.exe "$root\$folder" "$Destination\$folder" /E /XD node_modules .gradle .git .idea /XF local.properties *.log /NFL /NDL /NJH /NJS | Out-Null
  if($LASTEXITCODE -ge 8){throw "Could not copy $folder"}
 }

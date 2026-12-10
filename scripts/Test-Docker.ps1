@@ -32,6 +32,6 @@ if($WithCard){
  $card=@($overview.cards|Where-Object {$_.status -eq 'ACTIVE'})|Select-Object -First 1
  if(!$card){throw 'No ACTIVE demo card. Run Seed-Demo.ps1 after card setup.'}
  $read=Api "/admin/cards/$($card.id)/read" $admin.token @{}
- if($read.photo -ne $card.photo -or !$read.photo.StartsWith('data:image/jpeg;base64,')){throw 'Actual APDU card readback mismatch'}
+ if($read.photo -cne $card.photo -or !$read.photo.StartsWith('data:image/jpeg;base64,')){throw 'Actual APDU card readback mismatch'}
  Write-Host 'PASS actual Java Card profile/JPEG readback'
 }

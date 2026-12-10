@@ -1,0 +1,46 @@
+{
+  "base": "http://127.0.0.1:8181",
+  "checks": [
+    {
+      "name": "employee cannot access admin cryptographic diagnostics",
+      "status": "PASS"
+    },
+    {
+      "name": "live APDU RSA signature independently verified in Node crypto",
+      "status": "PASS"
+    },
+    {
+      "name": "each request gets a fresh challenge; previous signature cannot authenticate it",
+      "status": "PASS"
+    },
+    {
+      "name": "actual encrypted profile/JPEG records and full decrypted readback match enrollment",
+      "status": "PASS"
+    },
+    {
+      "name": "kiosk RSA + PIN login and PIN change work with v2 applet",
+      "status": "PASS"
+    },
+    {
+      "name": "new employee issue flow provisions AES/RSA and registers public key",
+      "status": "PASS"
+    },
+    {
+      "name": "substituting another employee public key rejects actual card at kiosk and diagnostics",
+      "status": "PASS"
+    },
+    {
+      "name": "third wrong PIN blocks the disposable card; correct PIN cannot bypass block",
+      "status": "PASS"
+    },
+    {
+      "name": "real admin UI displays 5 field ciphertext mappings, actual records and verified RSA",
+      "status": "PASS"
+    },
+    {
+      "name": "diagnostic modal renders on mobile without horizontal page overflow or JS errors",
+      "status": "PASS"
+    }
+  ],
+  "total": 10
+}

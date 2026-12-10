@@ -1,0 +1,204 @@
+{
+  "completedAt": "2026-12-08T18:07:08.066967+00:00",
+  "production": 25,
+  "fixture": 24,
+  "checks": [
+    {
+      "name": "production CAP actual provisioning/readback",
+      "status": "PASS"
+    },
+    {
+      "name": "actual persistent encrypted profile/photo records",
+      "status": "PASS"
+    },
+    {
+      "name": "each applet instance has its own RSA key pair",
+      "status": "PASS"
+    },
+    {
+      "name": "16 employees provisioned with separate keys; shared crypto engines preserve first card",
+      "status": "PASS"
+    },
+    {
+      "name": "EEPROM restart preserves ciphertext, AES key, RSA identity and plaintext readback",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 6982 INS 40",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 6982 INS 42",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 6700 INS 62",
+      "status": "PASS"
+    },
+    {
+      "name": "production: actual applet RSA proof before PIN",
+      "status": "PASS"
+    },
+    {
+      "name": "production: old proof rejects new challenge",
+      "status": "PASS"
+    },
+    {
+      "name": "production: another card public key rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "production: 512-byte profile roundtrip",
+      "status": "PASS"
+    },
+    {
+      "name": "production: 12288-byte image roundtrip",
+      "status": "PASS"
+    },
+    {
+      "name": "production: persistent record contains ciphertext",
+      "status": "PASS"
+    },
+    {
+      "name": "production: same data rewritten with fresh nonce",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 6a86 INS 30",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 6a86 INS 30",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 6a86 INS 40",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 6982 INS 40",
+      "status": "PASS"
+    },
+    {
+      "name": "production: data persists after deselect/reselect",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 6d00 INS 7f",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 63c2 INS 20",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 63c1 INS 20",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 63c0 INS 20",
+      "status": "PASS"
+    },
+    {
+      "name": "production: SW 6983 INS 20",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture CAP actual provisioning/readback",
+      "status": "PASS"
+    },
+    {
+      "name": "actual persistent encrypted profile/photo records",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: SW 6982 INS 40",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: SW 6982 INS 42",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: SW 6700 INS 62",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: actual applet RSA proof before PIN",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: old proof rejects new challenge",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: another card public key rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: 512-byte profile roundtrip",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: 12288-byte image roundtrip",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: persistent record contains ciphertext",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: same data rewritten with fresh nonce",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: SW 6a86 INS 30",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: SW 6a86 INS 30",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: SW 6a86 INS 40",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: SW 6982 INS 40",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: data persists after deselect/reselect",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: GCM rejects modified ciphertext (SW 6982)",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: GCM rejects modified tag (SW 6982)",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: GCM rejects swapped profile records (SW 6982)",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: SW 63c2 INS 20",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: SW 63c1 INS 20",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: SW 63c0 INS 20",
+      "status": "PASS"
+    },
+    {
+      "name": "fixture: SW 6983 INS 20",
+      "status": "PASS"
+    }
+  ],
+  "total": 49
+}

@@ -1,0 +1,26 @@
+TAP version 13
+# Subtest: offline OFF is rejected and irrigation still ends while offline
+ok 1 - offline OFF is rejected and irrigation still ends while offline
+  ---
+  duration_ms: 7618.4872
+  type: 'test'
+  ...
+# pump=1 command=49 duration=5s elapsed=5187ms end=51
+#  Container agricard-backend-1 Restarting
+#  Container agricard-backend-1 Started
+# Subtest: restarting the backend preserves the running pump's original deadline
+ok 2 - restarting the backend preserves the running pump's original deadline
+  ---
+  duration_ms: 27422.1962
+  type: 'test'
+  ...
+# pump=1 command=54 duration=25s elapsed=25164ms end=56
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 35337.8986

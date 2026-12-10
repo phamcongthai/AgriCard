@@ -30,6 +30,15 @@ services:
       AGRI_SIMULATOR_HOST: host.docker.internal
       AGRI_SIMULATOR_PORT: "19085"
       DEBUG: "false"
+      MQTT_ENABLED: ${MQTT_ENABLED:-false}
+      MQTT_HOST: ${MQTT_HOST:-}
+      MQTT_PORT: ${MQTT_PORT:-8883}
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      MQTT_SECRET: ${MQTT_SECRET:-}
+      MQTT_DEFAULT_DEVICE_ID: ${MQTT_DEFAULT_DEVICE_ID:-esp_80f3daa98ab8}
+      MQTT_DEFAULT_AREA_ID: ${MQTT_DEFAULT_AREA_ID:-1}
+      MQTT_DEVICE_AREA_MAP: ${MQTT_DEVICE_AREA_MAP:-esp_80f3daa98ab8:1}
     depends_on:
       db:
         condition: service_healthy

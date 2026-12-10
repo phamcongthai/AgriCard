@@ -28,7 +28,7 @@ foreach($person in $manifest){
  if($card[0].status -ne 'ACTIVE'){throw "Demo card for $($person.username) is blocked/locked. It was not changed."}
  $read=Api "/admin/cards/$($card[0].id)/read" $admin.token @{}
  $expected='data:image/jpeg;base64,'+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root $person.photo)))
- if($read.photo -ne $expected){throw "Card photo mismatch: $($person.username)"}
+ if($read.photo -cne $expected){throw "Card photo mismatch: $($person.username)"}
  $report+=@{username=$person.username;cardId=$card[0].id;status='PASS';bytes=([IO.FileInfo](Join-Path $root $person.photo)).Length}
  Write-Host "PASS $($person.username): JPEG read back from Java Card"
 }

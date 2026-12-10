@@ -1,4 +1,32 @@
-# AgriCard — Nông trại An Nhiên
+# AgriCard — Trang trại An Nhiên
+
+## Môn Thẻ thông minh — AES và RSA (nhánh `main`)
+
+**Đã bổ sung mã hóa hồ sơ/ảnh ngay trong applet bằng AES-256-GCM và xác thực thẻ bằng RSA-2048 + SHA-256.** Nhánh `security-branch` thuộc môn Bảo mật, được giữ riêng. Bản main này vẫn dùng thiết bị ảo và Oracle Simulator; không yêu cầu thẻ vật lý/NFC.
+
+![Luồng cấp thẻ và xác thực RSA](docs/images/card-crypto-flow.svg)
+
+### Từng trường trên thẻ được lưu thế nào?
+
+![Các trường hồ sơ, ảnh và bản ghi AES-GCM trong applet](docs/images/card-fields-aes.svg)
+
+Hồ sơ gồm `mã thẻ | mã nhân viên | họ tên không dấu | ngày sinh | CCCD`, mã hóa theo đoạn 200 byte; ảnh JPEG nằm trong mảng mã hóa riêng. Không mã hóa từng trường bằng một khóa riêng. Mỗi applet tự sinh khóa AES và cặp RSA; backend chỉ đăng ký **khóa công khai RSA**, không nhận khóa AES hay khóa riêng RSA. PIN được quản lý riêng bằng `OwnerPIN`, khóa sau 3 lần sai.
+
+Ảnh dưới là **dữ liệu thật đọc từ thẻ ảo**: mỗi trường hiển thị giá trị sau giải mã, vị trí byte và đoạn ciphertext tương ứng trong bản ghi đang lưu.
+
+![Từng trường và ciphertext đọc trực tiếp từ applet](docs/images/card-fields-live.png)
+
+### Xem bằng chứng thực tế
+
+Admin → **Thẻ đã cấp → Kiểm tra AES / RSA**. Cửa sổ đọc dữ liệu trực tiếp qua APDU, hiển thị từng trường sau giải mã cùng đoạn ciphertext tương ứng, bản ghi mã hóa đầu tiên của hồ sơ/ảnh, thử thách mới, chữ ký RSA và khóa công khai đã đăng ký. **Đọc thẻ** vẫn trả hồ sơ/ảnh đầy đủ sau xác thực RSA và PIN.
+
+![Màn hình kiểm chứng AES/RSA chạy thật](docs/images/card-crypto-admin.png)
+
+Mở **http://localhost:8180/admin** với cổng mặc định, hoặc dùng cổng `WEB_PORT` trong `.env`. Tài khoản demo gồm admin `admin / AgriAdmin@2026` và 8 nhân viên `nv01`…`nv08 / NhanVien@2026`, PIN `123456`.
+
+**Bàn giao triển khai và giải thích code:** [Handofff.md](Handofff.md) → [Handoff AES/RSA chi tiết](docs/CARD-CRYPTO-HANDOFF.md). **Kịch bản báo cáo và kiểm thử:** [docs/CARD-CRYPTO-REPORT.md](docs/CARD-CRYPTO-REPORT.md).
+
+Thẻ cũ phải được cấp lại; không tự nâng cấp dữ liệu hay tin khóa do thẻ lạ tự đưa lên lúc đăng nhập. DB tài khoản/hồ sơ quản trị vẫn lưu bản gốc để vận hành. AES ở đây bảo vệ **dữ liệu lưu trong applet**, chưa mã hóa toàn bộ đường truyền APDU. Khóa SCP03 demo chỉ dành cho Simulator.
 
 **Nhánh security-branch:** phase bảo mật Android/API/Java Card và MQTT TLS với thiết bị giả lập. Firmware thật do thành viên giữ phần cứng triển khai theo [Hardware handoff](docs/HARDWARE-HANDOFF.md). **Chạy nhánh này theo [SECURITY.md](docs/SECURITY.md)**; hướng dẫn nền bên dưới dành cho chức năng ban đầu trên main.
 
@@ -30,7 +58,7 @@ Hệ thống hoàn toàn ảo: **một farm, nhiều area, một kiosk ở cổn
 
 Ảnh chụp từ bản chạy và kiểm thử, lưu trong [docs/images](docs/images). App nhân viên là **Kotlin native**; admin và kiosk là React web.
 
-| Quản trị nông trại | Ma trận phân quyền theo area |
+| Quản trị trang trại | Ma trận phân quyền theo area |
 |---|---|
 | ![Tổng quan admin](docs/images/admin-overview.png) | ![Ma trận quyền](docs/images/permission-matrix.png) |
 
@@ -71,11 +99,13 @@ Nhấp đúp **Start.cmd**, hoặc PowerShell:
 powershell -NoProfile -ExecutionPolicy Bypass -File D:\AgriCard\scripts\Start.ps1 -Open
 ```
 
+`Start.cmd` báo sẵn sàng khi tiến trình Java chạy JAR của thư mục hiện tại giữ cổng 8180 và `/api/health` trả `UP`. Nếu Docker hoặc ứng dụng khác giữ cổng, script báo `Port 8180 conflict` kèm tên tiến trình và PID. Khi dùng bản Docker, mở trực tiếp địa chỉ web của stack. Muốn chạy bản Windows đồng thời, chọn cổng `WEB_PORT` khác cho Docker.
+
 | Giao diện | Địa chỉ | Tài khoản demo |
 |---|---|---|
 | Admin | http://localhost:8180/admin | `admin` / `AgriAdmin@2026` |
 | Nhân viên (web; app Kotlin gọi cùng API) | http://localhost:8180/employee | `nv01` / `NhanVien@2026` |
-| Kiosk | http://localhost:8180/kiosk | Chọn thẻ Nguyễn Minh An, PIN `123456` |
+| Kiosk (web và Android) | http://localhost:8180/kiosk hoặc `Open-Android-Kiosk.cmd` | Chọn thẻ Nguyễn Minh An, PIN `123456` |
 
 `nv01` đã được cấp thẻ mẫu, dùng ảnh avatar minh họa, CCCD giả `000000000001`, có quyền điều khiển ở Nhà kính A và chỉ xem ở Vườn rau B. Không có quyền ở Vườn cây C. Muốn thử **toàn bộ quy trình từ đầu**, tạo tài khoản nhân viên mới trong admin.
 
@@ -89,7 +119,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\AgriCard\scripts\Start.ps
 4. Admin → **Yêu cầu cấp thẻ → Xem hồ sơ**. Có thể yêu cầu bổ sung hoặc từ chối kèm lý do. Khi duyệt, chọn bộ quyền rồi **Duyệt và cấp thẻ**. PIN không hiển thị trong admin.
 5. BE tạo instance AID riêng, nạp PIN, hồ sơ ASCII không dấu và ảnh JPEG qua APDU. Đọc lại cả ảnh và hồ sơ để đối chiếu; chỉ sau thành công mới đánh dấu thẻ ACTIVE.
 6. Admin → **Thẻ đã cấp → Đọc thẻ** để xem ảnh/hồ sơ được đọc thực sự từ Simulator.
-7. Mở kiosk. Chưa đăng nhập thì được xem thông số công khai. **Kết nối thẻ ảo** mô phỏng thao tác đưa thẻ vào đầu đọc, chọn thẻ rồi nhập PIN. Applet `OwnerPIN` kiểm tra PIN; BE xác minh danh tính đọc từ thẻ.
+7. Mở kiosk và chọn **Kết nối thẻ ảo**. Chọn thẻ rồi nhập PIN. Worker xác minh chữ ký của thẻ trên một thử thách RSA mới bằng khóa công khai đã đăng ký. Applet kiểm tra PIN qua `OwnerPIN`, rồi backend đối chiếu hồ sơ trước khi cấp phiên.
 8. Sau xác thực chỉ hiện area được cấp. Chọn area, bật/tắt bơm, đèn, tưới hẹn giờ, hoặc cấu hình tự động nếu có quyền. Lệnh đi qua SENT rồi SUCCESS khi thiết bị ảo xác nhận; lịch sử hiển thị toàn bộ nhân viên của area đó.
 9. Admin có thể đặt thiết bị **offline** ở Areas & thiết bị. Lệnh tới thiết bị offline thất bại và có lịch sử; không báo thành công giả.
 10. **Đổi PIN** ở kiosk cần PIN cũ và xác nhận PIN mới. PIN mới được cập nhật lên thẻ và bản mã hóa trong DB.
@@ -98,21 +128,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\AgriCard\scripts\Start.ps
 
 ## App Android
 
-APK: `android\app\build\outputs\apk\debug\app-debug.apk` và bản bàn giao `dist\AgriCard-Employee.apk`.
+AgriCard có hai ứng dụng Kotlin native, cài được song song và gọi cùng backend qua REST.
 
-Đây là **app Android Kotlin native**, giao diện viết bằng Android Views, gọi REST API trực tiếp. Không dùng WebView. Có đăng nhập, hồ sơ/ảnh/PIN, trạng thái xét duyệt, thẻ được cấp, khu vực, đổi mật khẩu, cấu hình máy chủ và đăng xuất. Xem [android/README.md](android/README.md) để build và kiểm thử native UI.
+- **AgriCard Nhân viên** quản lý hồ sơ, yêu cầu cấp thẻ, khu vực được cấp và mật khẩu tài khoản. Mở bằng `Open-Android.cmd`.
+- **AgriCard Kiosk** hiển thị cảm biến, xác thực thẻ ảo bằng PIN và điều khiển thiết bị theo quyền. Mở bằng `Open-Android-Kiosk.cmd`. Chọn **Kết nối thẻ ảo** để dùng thẻ đã cấp.
 
-- Mở emulator trong Android Studio rồi chạy `Open-Android.cmd` để cài và mở app.
+- Build APK từ thư mục `android` bằng `.\gradlew.bat :app:assembleDebug :kiosk:assembleDebug`. Hướng dẫn kiểm thử từng app nằm trong [android/README.md](android/README.md).
 - Hoặc PowerShell chỉ định đúng thiết bị:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File D:\AgriCard\scripts\Android.ps1 -Device emulator-5554
 ```
 
-- Trong app, nút **Cấu hình máy chủ**:
-  - Emulator: `http://10.0.2.2:8180`.
-  - Điện thoại USB sau `adb reverse tcp:8180 tcp:8180`: `http://127.0.0.1:8180`.
-  - Điện thoại cùng LAN: `http://IP-máy-chạy-BE:8180`; Windows cần cho phép cổng 8180 trên mạng riêng nếu dùng LAN.
+- Kiosk tự kết nối khi mở. Địa chỉ backend của kiosk có thể đặt [khi triển khai APK](android/README.md#agricard-kiosk).
+- App nhân viên mặc định dùng `http://10.0.2.2:8180` trên giả lập và giữ địa chỉ đã lưu khi nâng cấp. Khi cài bằng `scripts/Android.ps1`, dùng `-Port 8180` để kết nối qua USB hoặc `-ServerUrl http://192.168.1.20:8180` để kết nối qua LAN. Thay IP ví dụ bằng địa chỉ máy chạy backend.
 - Android 17 / API 37 cần cho phép **mạng nội bộ** khi app yêu cầu. Không có quyền thì không thể truy cập BE nội bộ.
 - App cần máy chủ đang chạy. Không yêu cầu NFC, đầu đọc hoặc thẻ vật lý.
 
@@ -148,7 +177,7 @@ Mỗi thẻ là một Applet instance/AID độc lập, trong cùng EEPROM của
 - Đổi PIN cập nhật bản mã trên thẻ và DB. PIN không bắt buộc đổi lần đầu vì nhân viên đã tự chọn.
 - Hồ sơ có dấu giữ trong DB, bản không dấu được ghi thẻ; ảnh JPEG thực sự nằm trong bộ nhớ persistent của Applet.
 - Admin cấp quyền, nhân viên không tự sửa vai trò/bộ quyền. BE kiểm tra quyền ở mọi lệnh điều khiển và truy cập lịch sử riêng.
-- HTTP và khóa SCP03 demo dành cho localhost/LAN mô phỏng. Chưa phải bản production, chưa triển khai TLS, HSM, chống giả mạo thẻ bằng challenge–response hoặc pentest. Phase bảo mật sẽ làm riêng như đã thống nhất.
+- Nhánh `main` xác thực thẻ bằng RSA challenge–response trước khi kiểm tra PIN. SCP03 dùng cho bước cài applet trên Simulator. Web/API dùng HTTP nội bộ. TLS, HSM và kiểm thử bảo mật production nằm ngoài phạm vi demo này.
 
 ## Build và kiểm thử
 
@@ -171,7 +200,7 @@ Không copy riêng source và không copy nóng thư mục PostgreSQL đang ch�
 powershell -ExecutionPolicy Bypass -File D:\AgriCard\scripts\Prepare-Transfer.ps1 -Destination D:\AgriCard-Transfer-New
 ```
 
-Script dừng app, tạo PostgreSQL backup, chép JDK/Maven/Oracle SDK/Simulator/PostgreSQL, source, APK và dữ liệu thẻ. Copy **toàn bộ thư mục mới** sang máy Windows của bạn, tốt nhất vào đường dẫn ngắn như `D:\AgriCard`.
+Script dừng app, tạo PostgreSQL backup, chép JDK/Maven/Oracle SDK/Simulator/PostgreSQL, source và dữ liệu thẻ. Có thể xuất gói ngay cả khi chưa build Android. Sau khi chạy `Build.ps1 -Android`, gói sẽ có `dist/AgriCard-Employee.apk` và `dist/AgriCard-Kiosk.apk`. Copy **toàn bộ thư mục mới** sang máy Windows của bạn, tốt nhất vào đường dẫn ngắn như `D:\AgriCard`.
 
 Trên máy đích: **Restore.cmd một lần → Start.cmd**. Có bản PostgreSQL mới riêng, không cần Docker hay cài dịch vụ hệ thống. Để dev tiếp, cài Node.js và Android Studio/SDK trên máy đích nếu chưa có. Giữ các tệp giấy phép công cụ đi kèm, không công khai gói dữ liệu có khóa/PIN mã hóa.
 

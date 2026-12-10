@@ -11,7 +11,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 WORKDIR /app
 COPY --from=build /src/target/agricard-1.0.0.jar /app/app.jar
 COPY bridge/CardWorker.java /app/bridge/CardWorker.java
-COPY config/oracle-client.demo.properties /opt/smartcard/config/oracle-client.properties
 COPY docker/backend-entrypoint.sh /app/entrypoint.sh
 RUN mkdir -p /app/bridge/build /app/logs && chown -R agricard:agricard /app && chmod +x /app/entrypoint.sh
 USER agricard

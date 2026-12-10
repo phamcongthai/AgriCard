@@ -2,4 +2,11 @@ services:
   backend:
     volumes:
       - ${ORACLE_SIMULATOR_DIR:?Run scripts/Docker-Card.ps1 first}:/opt/smartcard/tools/oracle-javacard-26.0:ro
+      - type: bind
+        # Older Docker installations used this repo file when their EEPROM was created.
+        source: ${ORACLE_CLIENT_PROPERTIES:-./config/oracle-client.demo.properties}
+        target: /opt/smartcard/config/oracle-client.properties
+        read_only: true
+        bind:
+          create_host_path: false
       - ./card/build/cap:/app/card/build/cap:ro

@@ -1,0 +1,11 @@
+{
+  "branch": "main",
+  "date": "2026-12-08",
+  "sha256": {
+    "card/src/vn/agricard/card/EmployeeApplet.java": "3f90131970c85e4531c5858b6580d9c1b06c5fde118a4763d096aa9ab948584e",
+    "card/build/cap/vn/agricard/card/javacard/card.cap": "df3276de790d30756c535debeff758ff6aefc157528130840e144afa0cad5d7b",
+    "bridge/CardWorker.java": "171234902cb2d37744f18fe44fba709cae389d6d6ab1e9ddc8f145df231ceaa2",
+    "backend/target/agricard-1.0.0.jar": "82340015a8527aafc37bd1cec2df7959544a7c5ad8aae3e6699a48d9b66feffd",
+    "dist/AgriCard-Employee.apk": "af18d062f663187b1d7b7576531d9f6095ad3a7ca787b626942c2ebe6ae6f1af"
+  }
+}

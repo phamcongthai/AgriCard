@@ -26,6 +26,7 @@ import {
   Badge,
   Button,
   Field,
+  PasswordField,
   Empty,
   Modal,
   Brand,
@@ -45,6 +46,44 @@ const menu = [
   ["areas", "Areas & thiết bị", MapPin],
   ["logs", "Lịch sử", History],
 ];
+
+function ProfileFields({ profile, record }) {
+  let offset = 0;
+  const labels = [
+    "Mã thẻ",
+    "Mã nhân viên",
+    "Họ tên không dấu",
+    "Ngày sinh",
+    "CCCD",
+  ];
+  return (
+    <div className="crypto-fields">
+      {profile.split("|").map((value, i) => {
+        const start = offset;
+        offset += value.length + 1;
+        // GCM preserves message length. A field may cross a 200-byte record boundary.
+        const fits = start + value.length <= 200;
+        return (
+          <div className="crypto-field" key={i}>
+            <strong>{labels[i] || "Trường " + (i + 1)}</strong>
+            <span>{value}</span>
+            <small>
+              Byte {start}–{start + value.length - 1} trong hồ sơ ASCII
+            </small>
+            <code>
+              {fits
+                ? record.slice(24 + start * 2, 24 + (start + value.length) * 2)
+                : "Nằm ở các bản ghi tiếp theo"}
+            </code>
+            <small>
+              Đoạn ciphertext tương ứng; dùng chung nonce/tag của bản ghi.
+            </small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 export default function Admin({ user, logout, notify, run }) {
   const [page, setPage] = useState("overview"),
     [data, setData] = useState(null),
@@ -107,7 +146,7 @@ export default function Admin({ user, logout, notify, run }) {
         <Brand light />
         <div className="workspace">
           <span className="live-dot" />
-          Nông trại An Nhiên<small>Môi trường mô phỏng</small>
+          Trang trại An Nhiên<small>Môi trường mô phỏng</small>
         </div>
         <span className="nav-label">KHÔNG GIAN QUẢN TRỊ</span>
         <nav>
@@ -141,7 +180,7 @@ export default function Admin({ user, logout, notify, run }) {
       <main className="admin-main">
         <header className="topbar">
           <span>
-            Nông trại <ChevronRight size={14} /> <strong>{title}</strong>
+            Trang trại <ChevronRight size={14} /> <strong>{title}</strong>
           </span>
           <div>
             <span className="environment">
@@ -164,7 +203,7 @@ export default function Admin({ user, logout, notify, run }) {
                 {
                   {
                     overview:
-                      "Một góc nhìn tổng thể cho nông trại đang phát triển.",
+                      "Một góc nhìn tổng thể cho trang trại đang phát triển.",
                     users: "Quản lý con người, kết nối những giá trị.",
                     requests: "Kiểm tra hồ sơ và phát hành thẻ nhân viên.",
                     groups: "Đúng người, đúng khu vực, đúng quyền hạn.",
@@ -207,7 +246,7 @@ export default function Admin({ user, logout, notify, run }) {
                         CHÀO NGÀY MỚI, QUẢN TRỊ VIÊN
                       </span>
                       <h2>
-                        Nông trại xanh.
+                        Trang trại xanh.
                         <br />
                         Vận hành thông minh.
                       </h2>
@@ -233,7 +272,7 @@ export default function Admin({ user, logout, notify, run }) {
                       label="Nhân viên"
                       value={data.users}
                       icon={Users}
-                      note="Cùng chăm sóc nông trại"
+                      note="Cùng chăm sóc trang trại"
                     />
                     <Stat
                       label="Chờ xử lý"
@@ -257,7 +296,7 @@ export default function Admin({ user, logout, notify, run }) {
                   <div className="two-col">
                     <section className="panel">
                       <div className="panel-heading">
-                        <h2>Khu vực nông trại</h2>
+                        <h2>Khu vực trang trại</h2>
                         <button
                           className="text-btn"
                           onClick={() => navigate("areas")}
@@ -302,7 +341,7 @@ export default function Admin({ user, logout, notify, run }) {
                       ) : (
                         <Empty
                           title="Ngày mới bắt đầu"
-                          text="Hoạt động của nông trại sẽ được ghi nhận ở đây."
+                          text="Hoạt động của trang trại sẽ được ghi nhận ở đây."
                         />
                       )}
                     </section>
@@ -390,14 +429,28 @@ export default function Admin({ user, logout, notify, run }) {
                               </td>
                               <td>
                                 {u.role !== "ADMIN" && (
-                                  <Button
-                                    variant="small secondary"
-                                    onClick={() =>
-                                      setModal({ type: "editUser", user: u })
-                                    }
-                                  >
-                                    Quản lý
-                                  </Button>
+                                  <div className="employee-actions">
+                                    <Button
+                                      variant="small secondary"
+                                      onClick={() =>
+                                        setModal({ type: "editUser", user: u })
+                                      }
+                                    >
+                                      Quản lý
+                                    </Button>
+                                    <Button
+                                      variant="small danger"
+                                      aria-label={`Xóa nhân viên ${u.full_name} (@${u.username})`}
+                                      onClick={() =>
+                                        setModal({
+                                          type: "deleteUser",
+                                          user: u,
+                                        })
+                                      }
+                                    >
+                                      Xóa
+                                    </Button>
+                                  </div>
                                 )}
                               </td>
                             </tr>
@@ -547,6 +600,22 @@ export default function Admin({ user, logout, notify, run }) {
                                   >
                                     Đọc thẻ
                                   </Button>
+                                  <Button
+                                    variant="small secondary"
+                                    disabled={c.crypto_version !== 2}
+                                    onClick={async () => {
+                                      const d = await run(() =>
+                                        api(
+                                          "/admin/cards/" + c.id + "/crypto",
+                                          "POST",
+                                        ),
+                                      );
+                                      if (d)
+                                        setModal({ type: "crypto", card: d });
+                                    }}
+                                  >
+                                    Kiểm tra AES / RSA
+                                  </Button>
                                 </>
                               )}
                               {c.status === "LOCKED" && (
@@ -678,24 +747,33 @@ export default function Admin({ user, logout, notify, run }) {
             {
               users: "Tạo tài khoản nhân viên",
               editUser: "Quản lý nhân viên",
+              deleteUser: "Xóa nhân viên",
               groups: "Ma trận phân quyền",
               areas: "Thêm khu vực",
               review: "Chi tiết yêu cầu cấp thẻ",
               revoke: "Thu hồi thẻ",
               readCard: "Dữ liệu đọc từ thẻ ảo",
+              crypto: "Kiểm chứng AES và RSA trên applet",
               sample: "Nhập số đo mô phỏng",
             }[modal.type]
           }
           onClose={() => !busy && setModal(null)}
-          wide={["groups", "review"].includes(modal.type)}
+          wide={["groups", "review", "crypto"].includes(modal.type)}
         >
           {modal.type === "users" && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                const form = e.currentTarget;
+                const { fullName, username, password, confirmPassword } =
+                  Object.fromEntries(new FormData(form));
+                if (confirmPassword !== password) {
+                  form.elements.confirmPassword.focus();
+                  return notify("Mật khẩu xác nhận chưa khớp.", true);
+                }
                 mutate(
                   "/admin/users",
-                  Object.fromEntries(new FormData(e.target)),
+                  { fullName, username, password },
                   "Đã tạo tài khoản nhân viên",
                 );
               }}
@@ -710,16 +788,61 @@ export default function Admin({ user, logout, notify, run }) {
                   pattern="[a-zA-Z0-9_.-]{3,40}"
                 />
               </Field>
-              <Field
+              <PasswordField
                 label="Mật khẩu ban đầu"
                 hint="Tối thiểu 8 ký tự. Bàn giao riêng cho nhân viên."
-              >
-                <input name="password" type="password" required minLength={8} />
-              </Field>
+                name="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+              />
+              <PasswordField
+                label="Xác nhận mật khẩu"
+                name="confirmPassword"
+                autoComplete="new-password"
+                required
+              />
               <Button type="submit" disabled={busy} variant="full">
                 Tạo tài khoản
               </Button>
             </form>
+          )}
+          {modal.type === "deleteUser" && (
+            <>
+              <p>
+                Xóa <strong>{modal.user.full_name}</strong> (@
+                {modal.user.username}) khỏi danh sách nhân viên?
+              </p>
+              <p>
+                Nhân viên sẽ mất quyền truy cập. Thẻ đã cấp sẽ bị thu hồi và các
+                yêu cầu cấp thẻ còn mở sẽ được đóng. Lịch sử thao tác vẫn được
+                lưu.
+              </p>
+              <div className="modal-actions">
+                <Button
+                  variant="secondary"
+                  autoFocus
+                  disabled={busy}
+                  onClick={() => setModal(null)}
+                >
+                  Hủy
+                </Button>
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() =>
+                    mutate(
+                      "/admin/users/" + modal.user.id,
+                      undefined,
+                      "Đã xóa nhân viên",
+                      "DELETE",
+                    )
+                  }
+                >
+                  Xóa nhân viên
+                </Button>
+              </div>
+            </>
           )}
           {modal.type === "editUser" && (
             <form
@@ -847,6 +970,70 @@ export default function Admin({ user, logout, notify, run }) {
               </p>
             </>
           )}
+          {modal.type === "crypto" && (
+            <div className="crypto-evidence">
+              <p className="info-note">
+                <CheckCircle2 size={18} /> RSA hợp lệ · Thử thách mới cho mỗi
+                lần kiểm tra
+              </p>
+              <p>
+                <strong>{modal.card.serial}</strong> · {modal.card.algorithm}
+              </p>
+              <p className="muted">
+                Nguồn: {modal.card.source}. Các bản ghi dưới đây được đọc trực
+                tiếp từ vùng lưu mã hóa của applet, không phải mã hóa lại ở
+                trình duyệt.
+              </p>
+              <div className="crypto-profile">
+                <img
+                  className="read-photo"
+                  src={modal.card.photo}
+                  alt="Ảnh giải mã từ thẻ"
+                />
+                <div>
+                  <strong>Hồ sơ sau khi applet giải mã AES</strong>
+                  <pre className="profile-text">{modal.card.profile}</pre>
+                </div>
+              </div>
+              <ProfileFields
+                profile={modal.card.profile}
+                record={modal.card.profileRecord}
+              />
+              <p className="muted">
+                Các trường được ghép bằng dấu | rồi mã hóa theo đoạn, không mã
+                hóa độc lập từng trường. Các byte đệm 0 cũng được mã hóa.
+              </p>
+              <p className="muted">
+                Mỗi bản ghi: nonce 12 byte | ciphertext 200 byte | GCM tag 16
+                byte. Hiển thị bản ghi đầu của từng loại dữ liệu; hồ sơ và ảnh
+                bên trên đã đọc đủ các đoạn.
+              </p>
+              {[
+                ["AID của nhân viên", modal.card.aid],
+                [
+                  "Hồ sơ lưu trong thẻ — bản ghi mã hóa",
+                  modal.card.profileRecord,
+                ],
+                ["Ảnh lưu trong thẻ — bản ghi mã hóa", modal.card.photoRecord],
+                ["Thử thách ngẫu nhiên — 32 byte", modal.card.challenge],
+                ["Chữ ký RSA từ thẻ — 256 byte", modal.card.signature],
+                [
+                  "Khóa công khai đã đăng ký — X.509 / Base64",
+                  modal.card.publicKey,
+                ],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <strong>{label}</strong>
+                  <pre className="profile-text">{value}</pre>
+                </div>
+              ))}
+              <p className="muted">
+                Khóa AES và khóa riêng RSA không được xuất khỏi applet. Đây là
+                bảo vệ dữ liệu lưu trữ và xác thực thẻ; chưa phải mã hóa đường
+                truyền APDU.
+              </p>
+            </div>
+          )}
           {modal.type === "sample" && (
             <form
               onSubmit={(e) => {
@@ -878,11 +1065,14 @@ export default function Admin({ user, logout, notify, run }) {
     </div>
   );
 }
+const controlActions = ["PUMP", "LIGHT", "AUTO"];
+
 function GroupEditor({ group, areas, busy, save }) {
   const [selected, setSelected] = useState(
     new Set((group?.entries || []).map((e) => e.area_id + ":" + e.action)),
   );
-  function toggle(key) {
+  function toggle(areaId, action) {
+    const key = areaId + ":" + action;
     setSelected((old) => {
       const n = new Set(old);
       n.has(key) ? n.delete(key) : n.add(key);
@@ -912,16 +1102,18 @@ function GroupEditor({ group, areas, busy, save }) {
       </Field>
       <div className="info-note">
         <ShieldCheck size={18} />
-        Có ít nhất một quyền tại area thì nhân viên thấy được area và toàn bộ
-        lịch sử của area đó.
+        Quyền điều khiển bao gồm quyền xem cảm biến và lịch sử của khu vực. Chọn
+        “Chỉ giám sát” nếu nhân viên chỉ cần theo dõi.
       </div>
       <div className="table-wrap">
         <table className="matrix">
           <thead>
             <tr>
-              <th>Area</th>
-              {Object.entries(actions).map(([k, v]) => (
-                <th key={k}>{v}</th>
+              <th scope="col">Khu vực</th>
+              {controlActions.map((op) => (
+                <th scope="col" key={op}>
+                  {actions[op]}
+                </th>
               ))}
             </tr>
           </thead>
@@ -930,14 +1122,30 @@ function GroupEditor({ group, areas, busy, save }) {
               <tr key={a.id}>
                 <td>
                   <strong>{a.name}</strong>
+                  {!controlActions.some((op) =>
+                    selected.has(a.id + ":" + op),
+                  ) && (
+                    <button
+                      type="button"
+                      className="monitor-only"
+                      aria-label={"Chỉ giám sát " + a.name}
+                      aria-pressed={selected.has(a.id + ":VIEW")}
+                      onClick={() => toggle(a.id, "VIEW")}
+                    >
+                      {selected.has(a.id + ":VIEW") && (
+                        <Check size={13} aria-hidden="true" />
+                      )}
+                      Chỉ giám sát
+                    </button>
+                  )}
                 </td>
-                {Object.keys(actions).map((op) => (
+                {controlActions.map((op) => (
                   <td key={op}>
                     <input
                       aria-label={a.name + " " + actions[op]}
                       type="checkbox"
                       checked={selected.has(a.id + ":" + op)}
-                      onChange={() => toggle(a.id + ":" + op)}
+                      onChange={() => toggle(a.id, op)}
                     />
                   </td>
                 ))}
@@ -960,6 +1168,9 @@ function Review({ request: q, groups, busy, mutate }) {
   const [group, setGroup] = useState(""),
     [note, setNote] = useState("");
   const actionable = ["PENDING", "FAILED"].includes(q.status);
+  const description = groups
+    .find((g) => String(g.id) === group)
+    ?.description?.trim();
   return (
     <>
       <div className="review-layout">
@@ -999,10 +1210,8 @@ function Review({ request: q, groups, busy, mutate }) {
                   ))}
                 </select>
               </Field>
-              {group && (
-                <div className="permission-preview">
-                  {groups.find((g) => g.id === Number(group))?.description}
-                </div>
+              {description && (
+                <div className="permission-preview">{description}</div>
               )}
               <Field
                 label="Ghi chú xử lý"

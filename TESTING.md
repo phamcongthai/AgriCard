@@ -1,4 +1,90 @@
-# Kết quả kiểm thử — 05/12/2026
+# Kết quả kiểm thử
+
+## Gói chuyển máy Windows có và chưa có APK — 09/12/2026
+
+Chạy `python -B tests/prepare_transfer.py` trên Windows với PostgreSQL 17 trong `tools/pgsql`, cổng 55432 trống và bộ công cụ Android để build APK debug. Có thể dùng `--postgres-home <đường-dẫn>` để chọn nơi chứa binary PostgreSQL. [Test hồi quy](tests/prepare_transfer.py)
+
+| Dữ liệu nguồn | Kết quả xuất và khôi phục |
+|---|---|
+| Chưa build Android, chưa có thư mục `dist` | `Prepare-Transfer.ps1` tạo gói thành công. `Restore-Transfer.ps1` khôi phục đúng bản ghi PostgreSQL từ gói. |
+| Có APK debug build từ mã Android của repo | Gói chứa `dist/AgriCard-Employee.apk`. SHA-256 khớp APK nguồn và DB khôi phục đúng bản ghi thử. |
+
+Cả hai ca dùng cluster PostgreSQL tạm, cấu hình và EEPROM mẫu. Test so sánh từng byte của cấu hình và EEPROM sau khi đóng gói.
+
+## Đổi PIN trong test web AES/RSA — 09/12/2026
+
+Từ `frontend`, chạy `node tests/card-crypto-pin-isolation.mjs` với `AGRI_BASE_URL` và `AGRI_TEST_DB_CONTAINER` của một stack thử đã cấp tám thẻ demo. Lệnh chạy hai ca liên tiếp, mỗi ca cấp một thẻ thử riêng. [Test hồi quy](frontend/tests/card-crypto-pin-isolation.mjs)
+
+| Ca | Kết quả |
+|---|---|
+| Chạy đầy đủ | Đạt 10/10 kiểm tra API/UI, gồm đăng nhập bằng PIN mới của thẻ thử và kiểm chứng AES/RSA trên Edge ở kích thước desktop và mobile. |
+| Ngắt ngay khi API xác nhận đổi PIN | Suite thoát với mã 1 trước khi đổi PIN trở lại. Tiến trình kiểm tra độc lập đăng nhập lại bằng PIN mới và xác nhận đúng serial thẻ thử. |
+
+Sau mỗi ca, `nv01` đăng nhập kiosk bằng PIN bàn giao và truy cập được khu vực đã cấp. Cả tám thẻ v2 vẫn `ACTIVE`, hồ sơ vẫn `ISSUED`. Checksum toàn bộ các dòng thẻ và hồ sơ của `nv01`…`nv08` khớp trước và sau mỗi ca.
+
+Trên bộ demo đang dùng ở cổng 8180, đã đối chiếu lại tám hồ sơ cùng ảnh JPEG qua APDU và kiểm tra checksum DB trước/sau. `nv01` đăng nhập bằng PIN bàn giao và xem được đúng hai khu vực.
+
+## Nhận diện backend Windows trên cổng 8180 — 09/12/2026
+
+Chạy hai ca từ thư mục gốc trên Windows. [Test hồi quy](tests/windows_start.py)
+
+| Lệnh | Điều kiện chạy | Kết quả |
+|---|---|---|
+| `python -B tests/windows_start.py docker` | Docker đang phục vụ AgriCard trên 8180, API trả `UP` | Script trả mã lỗi, nêu cổng, tên tiến trình và PID giữ cổng trước khi đọc cấu hình hoặc khởi động dịch vụ Windows. |
+| `python -B tests/windows_start.py windows` | Có JAR từ `mvn -f backend/pom.xml package`, PostgreSQL 17 và bộ SmartCard của repo. Các cổng 8180, 55432, 9085 đang trống. | Khởi động mới thành công. Chạy lại khi file PID đã cũ vẫn báo sẵn sàng với cùng PID Java và sửa lại file. Một bản sao repo khác báo xung đột dù có cùng PID trong file và API trả `UP`. |
+
+Ca Windows chép JAR vào thư mục tạm, tạo PostgreSQL và EEPROM riêng. Có thể truyền `--postgres-home` (thư mục chứa `bin/pg_ctl.exe`) và `--smartcard-home` (thư mục chứa `tools`) để dùng bộ công cụ có sẵn. Nếu frontend Docker của demo đang giữ 8180, tạm dừng riêng frontend để chạy ca Windows rồi khởi động lại frontend.
+
+## Đổi PIN bị gián đoạn — 09/12/2026
+
+Chạy `python -B tests/pin_recovery.py` từ thư mục gốc với Docker Desktop và bộ Oracle SDK dùng cho test APDU. Test cấp một thẻ trên Simulator tạm ở cổng 19088, với EEPROM, DB và master key riêng. Sau khi thẻ xác nhận đổi PIN, một trigger của DB thử nghiệm chặn lệnh cập nhật `pin_cipher`. Test dừng đột ngột container backend, kiểm tra hai bản PIN đã xác nhận trong DB vẫn là bản cũ, rồi khởi động lại.
+
+| Lần sử dụng đầu tiên sau khởi động lại | Kết quả |
+|---|---|
+| Nhân viên nhập PIN mới tại kiosk | Đăng nhập đúng thẻ, truy cập được khu vực. Admin đọc lại đúng hồ sơ và từng byte JPEG qua APDU. |
+| Admin đọc thẻ trước khi nhân viên đăng nhập | Admin đọc được hồ sơ và JPEG. Hai bản PIN trong DB đã đồng bộ, sau đó kiosk đăng nhập được bằng PIN mới. |
+
+Test cũng kiểm tra lệnh đổi PIN bị từ chối và trường hợp Simulator mất kết nối trước khi thẻ nhận lệnh. Khi Simulator trở lại, admin yêu cầu đọc hoặc kiểm tra thẻ bốn lần. Chủ thẻ sau đó vẫn đăng nhập được bằng PIN cũ. [Test hồi quy](tests/pin_recovery.py) · [Kết quả chạy](test-results/pin-recovery.txt)
+
+## Reset thẻ cũ sau khi cấp lại — 09/12/2026
+
+Chạy `python -B tests/reset_legacy_backup.py` từ thư mục gốc trên Windows với Docker Desktop, Oracle SDK 26.0 và cổng 19089 trống. Test build backend từ source hiện tại và lấy applet cùng worker v1 từ commit `889913d` trong lịch sử Git. Cả hai thẻ dùng chung một EEPROM tạm; PostgreSQL của test có dữ liệu riêng. [Test sao lưu và khởi động lại](tests/reset_legacy_backup.py)
+
+| Mốc kiểm tra | Kết quả |
+|---|---|
+| Thiếu EEPROM trong khi DB có thẻ | Reset trả lỗi, cả hai dòng thẻ và hồ sơ giữ nguyên. |
+| Ngay trước khi PostgreSQL xóa dòng v1 | Trigger `BEFORE DELETE` đọc được dump định dạng `PGDMP` và bản sao EEPROM có SHA-256 khớp ảnh gốc. Khôi phục dump vào DB riêng bằng `pg_restore` cho đủ hai thẻ và hồ sơ như trước reset. |
+| Sau reset mặc định | Dòng thẻ v1 đã xóa, hồ sơ v1 thành `REVOKED`. EEPROM gốc khớp từng byte với backup. Thẻ v2 vẫn `ACTIVE`, hồ sơ `ISSUED`; sau khi khởi động lại, admin đọc đúng hồ sơ/JPEG qua APDU, xác minh RSA và kiosk đăng nhập được bằng PIN cũ. |
+| Reset toàn bộ có chủ đích | `-AllCards` sao lưu đúng EEPROM, xóa hết dòng thẻ và bỏ bản EEPROM đang dùng trên bộ thử. |
+
+Chạy `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\reset_legacy_cards.ps1` từ thư mục gốc. Test tạo container PostgreSQL 17 tạm, dùng schema của dự án và cùng tệp SQL với script reset. Ca hồi quy xác nhận dòng cấp lỗi bị xóa, thẻ v2 cấp lại vẫn `ACTIVE` và hồ sơ chung vẫn `ISSUED`. Hồ sơ chỉ có thẻ v1 chuyển sang `REVOKED`. Khi chọn `-AllCards`, thẻ v2 cũng bị xóa và hồ sơ của nó chuyển sang `REVOKED`. [Test hồi quy](tests/reset_legacy_cards.ps1)
+
+## Hẹn giờ tưới trên Docker — 09/12/2026
+
+Trên bộ demo đã cấp thẻ cho `nv01`, chạy `node --test tests/irrigation_timer.mjs` từ thư mục gốc khi bơm Nhà kính A đang online, tắt và ở chế độ thủ công. Test thứ hai khởi động lại container backend giữa chu kỳ. Khi kết thúc, bơm trở về trạng thái tắt và online.
+
+| Ca hồi quy | Kết quả quan sát từ lúc bơm xác nhận lệnh tưới |
+|---|---|
+| Hẹn 5 giây, chuyển bơm offline rồi gửi `OFF` | API trả HTTP 409 và ghi `OFF/FAILED`. Bơm vẫn offline khi tự tắt sau 5,187 giây. |
+| Hẹn 25 giây, khởi động lại backend khi bơm đang bật | Sau khi đăng nhập lại, bơm vẫn bật và giữ nguyên hạn ban đầu. Bơm tự tắt sau tổng cộng 25,164 giây. |
+
+Cả hai ca kiểm tra trạng thái tắt qua API và đúng một sự kiện hệ thống `IRRIGATION_END` thành công cho chu kỳ. [Kết quả chạy hai test](test-results/irrigation-timer.tap)
+
+Trong một stack Docker riêng, PostgreSQL còn lưu bơm đang bật với hạn đã qua trước khi backend khởi động. Khi backend khởi động, bơm chuyển sang tắt và ghi một `IRRIGATION_END`. Một bơm thứ hai trong cùng stack cũng hoàn tất chu kỳ tự động 2 giây theo ngưỡng độ ẩm, với đủ `AUTO_START` và `AUTO_END`.
+
+## Cài mới bằng Docker và SCP03 — 09/12/2026
+
+Đã chạy `Docker-Setup.ps1`, `Docker-Card.ps1`, `Seed-Demo.ps1` và `Test-Docker.ps1 -WithCard` với volume PostgreSQL mới, EEPROM mới và Oracle Simulator 26.0 trên Windows. Backend Linux đọc trực tiếp `samples/client.config.properties` của Simulator qua bind mount chỉ đọc. Trước khi cấp, bảng `cards` có 0 dòng.
+
+Cả 8 thẻ `nv01`…`nv08` đạt trạng thái ACTIVE v2 với 8 public key riêng. Hồ sơ và JPEG đọc qua APDU khớp dữ liệu demo. Từng thẻ trả hai bản ghi AES-GCM đầu tiên (hồ sơ và ảnh), mỗi bản ghi 228 byte. Chữ ký RSA-2048 trên 8 thử thách khác nhau đều được xác minh độc lập bằng public key trong DB. Đăng nhập kiosk thành công với từng thẻ và trả đúng nhóm khu vực.
+
+Trên Edge, màn hình admin của `nv01` hiển thị **RSA hợp lệ** và ciphertext cho 5 trường hồ sơ. Kiosk hiển thị Nhà kính A, Vườn rau B và đăng xuất thành công. [Kết quả từng thẻ và giao diện](test-results/docker-scp03-install.json)
+
+## Main AES/RSA — 08/12/2026
+
+Kết quả mới và giới hạn tại **[docs/CARD-CRYPTO-REPORT.md](docs/CARD-CRYPTO-REPORT.md)**. Đã kiểm tra 10 unit, 49 APDU, 10 crypto API/UI, 23 hồi quy và quy trình UI đầy đủ. 8 ảnh demo đã đọc lại từ applet AES/RSA. Các mục bên dưới là lịch sử kiểm thử trước tích hợp; không dùng số cũ để thay thế bằng chứng mới.
+
+## Lịch sử — 05/12/2026
 
 **Security branch — 06/12/2026:** xem [báo cáo bảo mật](docs/SECURITY-REPORT.md) và các tệp `test-results/security-*`. Các kết quả bên dưới là lịch sử bản nền, không thay thế bằng chứng kiểm thử phase bảo mật.
 

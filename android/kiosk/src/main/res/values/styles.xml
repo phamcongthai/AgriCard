@@ -1,0 +1,9 @@
+<resources>
+    <style name="KioskTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">@color/k_surface</item>
+        <item name="android:navigationBarColor">@color/k_surface</item>
+        <item name="android:colorAccent">@color/k_primary</item>
+    </style>
+</resources>

@@ -22,6 +22,7 @@ import {
   Badge,
   Button,
   Field,
+  PasswordField,
   Empty,
   Modal,
   Brand,
@@ -222,7 +223,7 @@ export default function Kiosk({ user, signed, logout, notify, run }) {
         <div className="kiosk-location">
           <MapPin size={17} />
           <div>
-            Nông trại An Nhiên<small>Kiosk cổng chính · Thiết bị ảo</small>
+            Trang trại An Nhiên<small>Kiosk cổng chính · Thiết bị ảo</small>
           </div>
         </div>
         <div className="kiosk-clock">
@@ -259,10 +260,10 @@ export default function Kiosk({ user, signed, logout, notify, run }) {
         <div className="page-heading">
           <div>
             <span className="eyebrow">
-              {user ? "KHÔNG GIAN LÀM VIỆC CỦA BẠN" : "GIÁM SÁT NÔNG TRẠI"}
+              {user ? "KHÔNG GIAN LÀM VIỆC CỦA BẠN" : "GIÁM SÁT TRANG TRẠI"}
             </span>
             <h1>
-              {user ? "Chăm sóc khu vực được cấp" : "Nhịp sống của nông trại"}
+              {user ? "Chăm sóc khu vực được cấp" : "Nhịp sống của trang trại"}
             </h1>
             <p className="muted">
               {user
@@ -467,7 +468,7 @@ export default function Kiosk({ user, signed, logout, notify, run }) {
           <Sprout size={15} /> An Nhiên Farm
         </span>
         <span>JAVA CARD SIMULATOR · FULL VIRTUAL</span>
-        <span>Hệ thống nông trại thông minh</span>
+        <span>Hệ thống trang trại thông minh</span>
       </footer>
       {modal && (
         <Modal
@@ -502,17 +503,15 @@ export default function Kiosk({ user, signed, logout, notify, run }) {
                   ))}
                 </select>
               </Field>
-              <Field label="PIN thẻ">
-                <input
-                  name="pin"
-                  type="password"
-                  inputMode="numeric"
-                  pattern="[0-9]{4,8}"
-                  required
-                  maxLength={8}
-                  autoComplete="off"
-                />
-              </Field>
+              <PasswordField
+                label="PIN thẻ"
+                name="pin"
+                inputMode="numeric"
+                pattern="[0-9]{4,8}"
+                required
+                maxLength={8}
+                autoComplete="off"
+              />
               <Button
                 type="submit"
                 disabled={busy || !cards.length}
@@ -549,17 +548,15 @@ export default function Kiosk({ user, signed, logout, notify, run }) {
                 ["newPin", "PIN mới"],
                 ["confirmPin", "Nhập lại PIN mới"],
               ].map(([n, l]) => (
-                <Field key={n} label={l}>
-                  <input
-                    name={n}
-                    type="password"
-                    pattern="[0-9]{4,8}"
-                    inputMode="numeric"
-                    required
-                    maxLength={8}
-                    autoComplete="off"
-                  />
-                </Field>
+                <PasswordField
+                  key={n} label={l}
+                  name={n}
+                  pattern="[0-9]{4,8}"
+                  inputMode="numeric"
+                  required
+                  maxLength={8}
+                  autoComplete="off"
+                />
               ))}
               <Button type="submit" disabled={busy} variant="full">
                 Đổi PIN
