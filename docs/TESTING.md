@@ -8,7 +8,8 @@
 | CORS | **PASS**: preflight origin được cấp trả `Access-Control-Allow-Origin` đúng origin | Chưa thử URL Vercel thật |
 | Web admin Vite | **PASS**: production build, Playwright đăng nhập/chuyển trang với API mock; screenshot [đăng nhập](images/cloud-admin-login.png) | Chưa thử trên Vercel thật |
 | Android Kotlin | **PASS**: hai APK debug/release build; R8 release; instrumentation trên emulator API 37: app nhân viên 2/2, kiosk/issuer 3/3 | Emulator không mô phỏng NTAG215 thật; release APK chưa ký bằng khóa của nhóm |
-| Docker cloud image | **CHƯA XÁC MINH BUILD**: Docker Desktop không tải đủ base image vì DNS `registry-1.docker.io` chập chờn | Maven jar đã build; cần để Render CI build và kiểm tra log, hoặc retry khi mạng ổn |
+| Docker runtime JRE 21 | **PASS**: đóng gói jar vào image Temurin 21, container khởi động với PostgreSQL cô lập, `/api/health=UP`, smoke test API qua container PASS | Dockerfile runtime tạm dùng để test đã xóa sau kiểm tra |
+| Docker cloud image hai giai đoạn | **CHƯA XÁC MINH BUILD TOÀN BỘ**: base images đã tải nhưng Maven trong Docker không phân giải DNS `repo.maven.apache.org` ở bước tải dependency | Jar host và runtime JRE 21 đã qua; cần để Render CI build và kiểm tra log, hoặc retry khi mạng Docker ổn |
 | NFC vật lý, HiveMQ Cloud, ESP32 | **CHƯA KIỂM THỬ** | Chưa có thẻ/điện thoại/cluster/firmware/credential trong phiên này |
 
 Lệnh kiểm tra lại: `mvn clean test package` trong `backend`; `npm run build` và `npm run test:e2e` trong `frontend`; `gradlew :app:assembleRelease :kiosk:assembleRelease` và `gradlew :app:connectedDebugAndroidTest :kiosk:connectedDebugAndroidTest` trong `android` (cần emulator/điện thoại, Android SDK, Chrome cho Playwright). `scripts/Test-Nfc-Api.py` **chỉ chạy trên DB dùng một lần** vì nó tạo user và đổi trạng thái thẻ. Không dùng để test Supabase đang chứa dữ liệu thật.

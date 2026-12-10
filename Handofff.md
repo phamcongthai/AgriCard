@@ -25,4 +25,4 @@ Kiểm tra sau deploy: `GET https://<render>/api/health`, admin login, app nhân
 
 ## Đã kiểm tra trên máy dev
 
-Maven unit tests, Vite build/Playwright và hai APK debug/release đã qua; Android emulator API 37 qua 5 bài instrumentation. API smoke test trên PostgreSQL 17 cô lập đã qua cấp, giải mã, PIN sai/đổi/khóa, thu hồi. Chi tiết và giới hạn ở [TESTING.md](docs/TESTING.md). Docker cloud image chưa build được trên máy dev do Docker Hub DNS; cần xác minh qua Render CI. Không có thẻ NTAG215 hay ESP32 để kiểm tra RF/thiết bị trong phiên này.
+Maven unit tests, Vite build/Playwright và hai APK debug/release đã qua; Android emulator API 37 qua 5 bài instrumentation. API smoke test trên PostgreSQL 17 cô lập đã qua cấp, giải mã, PIN sai/đổi/khóa, thu hồi. Container JRE 21 với jar đã build cũng khởi động và qua smoke test. Chi tiết và giới hạn ở [TESTING.md](docs/TESTING.md). Dockerfile cloud hai giai đoạn chưa build trọn trên máy dev do DNS Maven Central trong Docker; cần xác minh qua Render CI. Không có thẻ NTAG215 hay ESP32 để kiểm tra RF/thiết bị trong phiên này.
