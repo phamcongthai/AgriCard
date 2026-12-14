@@ -1,5 +1,7 @@
 # Bàn giao ESP32 — `security-branch`
 
+Xem [firmware và hướng dẫn thử Nhà kính A](../firmware/README.md). Theo sketch cũ của nhóm, ESP32 dùng GPIO18 cho relay bơm ID 1, GPIO19 cho đèn ID 2, cả hai bật bằng HIGH. DHT11 dùng GPIO4, độ ẩm đất dùng GPIO34 và ánh sáng dùng GPIO32. Khi để trống `secrets.h`, hai ngõ ra ở LOW và bo chỉ đọc cảm biến qua USB. Kiểm tra điện áp, dòng tải và trạng thái relay khi khởi động trước khi nối tải.
+
 Phần mềm triển khai ở Vercel/Render/Supabase/HiveMQ Cloud. ESP32/cảm biến/relay do bạn cùng nhóm thực hiện; chưa thử phần cứng thật. Nhánh này dùng NTAG215 vật lý cho nhân viên, nhưng **ESP32 không đọc thẻ**: kiosk Android đọc NFC, backend xác thực/quyền rồi gửi lệnh MQTT.
 
 Đọc [MQTT-PROTOCOL.md](MQTT-PROTOCOL.md) để viết firmware. Cần chốt với người giữ thiết bị: loại board, chân GPIO, relay active-high/low, board nào quản lý `device_id` nào, cảm biến và đơn vị, nguồn cấp, hành vi mất mạng/điện, giới hạn an toàn của bơm. Không nối tải bơm thật trước khi thử bằng LED/tải an toàn.

@@ -5,6 +5,10 @@ node_modules/
 **/target/
 **/build/
 .env
+firmware/**/secrets.h
+firmware/**/*.bin
+firmware/**/*.elf
+firmware/**/*.map
 *.log
 frontend/dist/
 backend/src/main/resources/static/
