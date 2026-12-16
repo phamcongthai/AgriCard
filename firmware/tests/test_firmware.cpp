@@ -70,12 +70,23 @@ int main() {
   assert(valid(wrong, LAMP, 0, 100));
   Output lamp;
   assert(lamp.apply(LAMP, cmd, 0, NAN, false) && lamp.on);
-  // Two independent device IDs on one board. A light command cannot reset the pump timer.
+  // Manual ON keeps pump running continuously until OFF; timed IRRIGATE runs for cmd.duration (up to 300s).
   Output secondPump;
-  assert(secondPump.apply(PUMP, cmd, 100, NAN, false) && secondPump.on);
+  assert(secondPump.apply(PUMP, cmd, 100, NAN, false) && secondPump.on && secondPump.runMs == 0);
   assert(!secondPump.apply(PUMP, cmd, 900, NAN, false));
   secondPump.tick(100 + PUMP_MAX_SECONDS * 1000, NAN);
-  assert(!secondPump.on && lamp.on);
+  assert(secondPump.on && lamp.on);
+  Command stopCmd = cmd;
+  stopCmd.action = Action::Off;
+  assert(secondPump.apply(PUMP, stopCmd, 1000, NAN, false) && !secondPump.on);
+  Command timedCmd = cmd;
+  timedCmd.action = Action::Irrigate;
+  timedCmd.duration = 60;
+  assert(secondPump.apply(PUMP, timedCmd, 2000, NAN, false) && secondPump.on && secondPump.runMs == 60000);
+  secondPump.tick(61999, NAN);
+  assert(secondPump.on);
+  secondPump.tick(62000, NAN);
+  assert(!secondPump.on);
   doc["action"] = "OFF";
   doc["seq"] = 2;
   assert(encode(wrong, doc, wire) && valid(wrong, LAMP, 1, 100));

@@ -491,7 +491,10 @@ class KioskActivity : Activity() {
             "AUTO" -> "cấu hình tưới tự động"
             else -> action
         }
-        action({ it.call(path, data.put("action", action)) }) { receipt ->
+        val payload = JSONObject(data.toString())
+            .put("action", action)
+            .put("requestId", java.util.UUID.randomUUID().toString())
+        action({ it.call(path, payload) }) { receipt ->
             if (page in listOf(Page.TIMER, Page.AUTO)) back()
             val command = PendingCommand(receipt.getLong("id"), targetArea, device.getString("name"), label)
             pendingCommand = command

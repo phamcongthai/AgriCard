@@ -1,22 +1,76 @@
 #pragma once
 
 #include <Arduino.h>
-#include <DHT.h>
 #include <driver/gpio.h>
+#include <esp_rom_sys.h>
 #include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/portmacro.h>
 #include <nvs.h>
 #include "Control.h"
 
 struct Sensors {
-  DHT dht{DHT_PIN, DHT11};
   float temperature = NAN, humidity = NAN, soil = NAN, lux = NAN;
   uint32_t lastSample = 0;
+  portMUX_TYPE dhtMux = portMUX_INITIALIZER_UNLOCKED;
 
   void begin() {
-    dht.begin();
+    auto pin = static_cast<gpio_num_t>(DHT_PIN);
+    gpio_reset_pin(pin);
+    gpio_set_pull_mode(pin, GPIO_PULLUP_ONLY);
+    gpio_set_direction(pin, GPIO_MODE_INPUT);
     analogReadResolution(12);
     analogSetPinAttenuation(SOIL_PIN, ADC_11db);
     analogSetPinAttenuation(PHOTO_PIN, ADC_11db);
+  }
+
+  static int waitLevel(gpio_num_t pin, int level, int maxUs) {
+    const int64_t start = esp_timer_get_time();
+    while (gpio_get_level(pin) == level) {
+      if (esp_timer_get_time() - start > maxUs) return -1;
+    }
+    return static_cast<int>(esp_timer_get_time() - start);
+  }
+
+  // Native ESP-IDF DHT11 read with real microsecond timeouts (worst case < 6 ms, never trips IWDT).
+  bool readDht11() {
+    const auto pin = static_cast<gpio_num_t>(DHT_PIN);
+    gpio_set_level(pin, 0);
+    gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+    delay(20);
+    gpio_set_direction(pin, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(pin, GPIO_PULLUP_ONLY);
+    esp_rom_delay_us(5);
+
+    int lowUs[40], highUs[40];
+    bool ok = true;
+    portENTER_CRITICAL(&dhtMux);
+    if (waitLevel(pin, 1, 100) < 0 || waitLevel(pin, 0, 150) < 0 || waitLevel(pin, 1, 150) < 0) {
+      ok = false;
+    } else {
+      for (int i = 0; i < 40; ++i) {
+        lowUs[i] = waitLevel(pin, 0, 120);
+        highUs[i] = waitLevel(pin, 1, 120);
+        if (lowUs[i] < 0 || highUs[i] < 0) {
+          ok = false;
+          break;
+        }
+      }
+    }
+    portEXIT_CRITICAL(&dhtMux);
+    if (!ok) return false;
+
+    uint8_t data[5] = {};
+    for (int i = 0; i < 40; ++i) {
+      data[i / 8] <<= 1;
+      if (highUs[i] > lowUs[i]) data[i / 8] |= 1;
+    }
+    if (data[4] != static_cast<uint8_t>(data[0] + data[1] + data[2] + data[3])) return false;
+    humidity = data[0] + data[1] * 0.1f;
+    float t = data[2] + (data[3] & 0x0f) * 0.1f;
+    if (data[3] & 0x80) t = -t;
+    temperature = t;
+    return true;
   }
 
   int average(int pin) {
@@ -28,8 +82,10 @@ struct Sensors {
   void poll(uint32_t now) {
     if (now - lastSample < 2500) return;
     lastSample = now;
-    humidity = dht.readHumidity();
-    temperature = dht.readTemperature();
+    if (!readDht11()) {
+      temperature = NAN;
+      humidity = NAN;
+    }
     int rawSoil = average(SOIL_PIN), rawLight = average(PHOTO_PIN);
     soil = agri::readSoilAdc(rawSoil);
     lux = agri::readLightAdc(rawLight);
@@ -79,8 +135,9 @@ struct Channel {
     if (!enabled()) return false;
     auto gpio = static_cast<gpio_num_t>(pin);
     if (id == agri::PUMP) {
-      if (!output.on && cutoff) esp_timer_stop(cutoff);
-      if (output.on && (!cutoff || esp_timer_start_once(cutoff, output.runMs * 1000ULL) != ESP_OK)) {
+      if (cutoff) esp_timer_stop(cutoff);
+      if (output.on && output.runMs > 0 &&
+          (!cutoff || esp_timer_start_once(cutoff, output.runMs * 1000ULL) != ESP_OK)) {
         output.stop();
         gpio_set_level(gpio, !active);
         return false;

@@ -24,8 +24,8 @@ constexpr float LUX_A = -1;
 constexpr int PHOTO_B = -1;
 constexpr float LUX_B = -1;
 
-// Short demonstration only. A new ON cannot extend an active watering cycle.
-constexpr int PUMP_MAX_SECONDS = 10;
+// Max duration for timed IRRIGATE / AUTO commands (matches API/protocol 1..300s).
+constexpr int PUMP_MAX_SECONDS = 300;
 static_assert(PUMP_MAX_SECONDS >= 1 && PUMP_MAX_SECONDS <= 300);
 constexpr bool ALLOW_AUTO = false;  // Only enable after testing the probe and pump.
 static_assert(!ALLOW_AUTO || (SOIL_DRY > 0 && SOIL_DRY < 4095 && SOIL_WET > 0 && SOIL_WET < 4095 &&

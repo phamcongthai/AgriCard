@@ -43,7 +43,7 @@ struct Output {
   bool automatic = false;
   bool dryCycleDone = false;
   double threshold = 30;
-  int duration = PUMP_MAX_SECONDS;
+  int duration = 10;
   uint32_t started = 0;
   uint32_t runMs = 0;
 
@@ -51,6 +51,7 @@ struct Output {
     on = false;
     automatic = false;
     dryCycleDone = false;
+    runMs = 0;
   }
 
   void start(uint32_t now, int seconds) {
@@ -61,7 +62,10 @@ struct Output {
 
   // One timed pulse per dry period. A continuously dry probe cannot retrigger.
   void tick(uint32_t now, float soil) {
-    if (on && now - started >= runMs) on = false;
+    if (on && runMs > 0 && now - started >= runMs) {
+      on = false;
+      runMs = 0;
+    }
     if (!automatic) return;
     if (!std::isfinite(soil)) {
       stop();
@@ -91,9 +95,12 @@ struct Output {
       threshold = cmd.threshold;
       duration = cmd.duration;
       tick(now, soil);
+    } else if (cmd.action == Action::On) {
+      stop();
+      on = true;
     } else {
       stop();
-      duration = cmd.action == Action::On ? PUMP_MAX_SECONDS : cmd.duration;
+      duration = cmd.duration;
       start(now, duration);
     }
     return true;
